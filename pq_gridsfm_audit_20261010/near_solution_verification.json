@@ -1,0 +1,10 @@
+{
+  "audit_tolerance": 1.0e-5,
+  "constraint_violation_count_above_1e_5": 8,
+  "maximum_modified_model_constraint_violation": 9.999934991355985e-5,
+  "outage_id": 424,
+  "primal_status": "NEARLY_FEASIBLE_POINT",
+  "raw_status": "Solved_To_Acceptable_Level",
+  "scenario": "original_P",
+  "termination_status": "ALMOST_LOCALLY_SOLVED"
+}

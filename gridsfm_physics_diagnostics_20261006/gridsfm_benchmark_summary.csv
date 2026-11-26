@@ -1,0 +1,42 @@
+section,metric,value
+Dataset,Contingencies,899.0
+Dataset,Branch outages,728.0
+Dataset,Generator outages,171.0
+Dataset,PM feasible,785.0
+Dataset,PM infeasible,114.0
+Feasibility,Accuracy,0.8698553948832035
+Feasibility,Balanced accuracy,0.5055872164487653
+Feasibility,Precision feasible,0.874439461883408
+Feasibility,Recall feasible,0.9936305732484076
+Feasibility,Specificity infeasible,0.017543859649122806
+Feasibility,F1 feasible,0.930232558139535
+Feasibility,MCC,0.0423039868785255
+Feasibility,ROC AUC,0.7467203039445748
+Feasibility,PR AUC feasible,0.9464590199398536
+Feasibility,Brier score,0.12573987124910282
+Feasibility,Prevalence-only Brier baseline,0.11072740568249732
+Feasibility,Brier skill vs prevalence baseline,-0.13558039650682896
+Feasibility,"Expected calibration error, 10 bins",0.12407188876443968
+Feasibility,True negatives,2.0
+Feasibility,False positives,112.0
+Feasibility,False negatives,5.0
+Feasibility,True positives,780.0
+Objective,Cases compared,780.0
+Objective,MAE,4507.742570953196
+Objective,RMSE,6156.160279139624
+Objective,MAPE percent,0.9838695941693533
+Objective,Median absolute percent error,0.7803644119673124
+Objective,90th percentile percent error,1.627692122379719
+Objective,95th percentile percent error,2.147893297758549
+Objective,Mean signed bias,-4361.001591309986
+Objective,Within 1 percent,0.65
+Objective,Within 2 percent,0.9371794871794872
+Objective,Within 5 percent,0.9961538461538462
+Constraints,PM OPF mean voltage violations,0.0
+Constraints,PM OPF mean branch overloads,0.002224694104560623
+Constraints,GridSFM mean voltage violations,0.0
+Constraints,GridSFM mean branch overloads,2.0834260289210236
+Constraints,GridSFM zero-overload rate,0.013348164627363738
+Runtime,GridSFM mean inference seconds,0.2998187887308483
+Runtime,GridSFM median inference seconds,0.2887483750018873
+Runtime,GridSFM p95 inference seconds,0.3340202912979293

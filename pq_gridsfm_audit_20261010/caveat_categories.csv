@@ -1,0 +1,9 @@
+cohort,n,gridsfm_feasible,passes_audited_conditions,caveat_nodal_P_imbalance,caveat_nodal_Q_imbalance,caveat_thermal_overload,caveat_generator_P_bound,caveat_generator_Q_bound,caveat_voltage_bound,caveat_branch_angle_bound,caveat_island_power_incompatibility,caveat_independent_flow_discrepancy,caveat_high_probability_despite_physics_failure
+PM_failed114,114,112,0,114,114,110,0,0,0,0,110,0,84
+PM_failed_GridSFM_feasible112,112,112,0,112,112,108,0,0,0,0,108,0,84
+joint_feasible780,780,780,0,780,780,772,0,0,0,0,0,0,747
+island_excess_mandatory_Pmin,90,88,0,90,90,86,0,0,0,0,90,0,79
+island_insufficient_Pmax,1,1,0,1,1,1,0,0,0,0,1,0,1
+load_island_without_generator,19,19,0,19,19,19,0,0,0,0,19,0,0
+solver_outcome_unresolved,1,1,0,1,1,1,0,0,0,0,0,0,1
+thermal_limits_implicated,3,3,0,3,3,3,0,0,0,0,0,0,3

@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An interactive companion to Satyaki Banik’s study of GridSFM-Open on 899 N−1 AC optimal power flow contingencies.">
+  <title>Can a Neural Surrogate Screen Grid Outages? | Satyaki Banik</title>
+  <link rel="stylesheet" href="style.css?v=research-abstract">
+  <script src="dashboard.js?v=diagnosis-links" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#article">Skip to the article</a>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="./" aria-label="Satyaki Banik’s paper companion home">
+        <strong>Satyaki Banik</strong>
+        <span class="brand-context">Research notes</span>
+      </a>
+      <nav aria-label="Quick links">
+        <a href="#benchmark">Results</a>
+        <a href="#explorer">Case explorer</a>
+      </nav>
+      <a class="button primary paper-link" href="https://github.com/satyakibanik/physics-aware-gridsfm-evaluation">Code and data</a>
+    </div>
+  </header>
+
+  <main class="shell" id="main">
+    <header class="article-hero">
+      <p class="eyebrow"><span class="signal-square" aria-hidden="true"></span> Independent research article</p>
+      <h1>Can a neural surrogate screen grid outages?</h1>
+      <section class="abstract" aria-labelledby="abstract-title">
+        <h2 id="abstract-title" class="micro">Abstract</h2>
+        <p class="dek"><strong>The why?</strong> Screening a long list of possible grid outages takes repeated alternating-current optimal power flow (AC-OPF) solves. Could a neural model help spot the outages that need a closer look?</p>
+        <p class="dek"><strong>The how?</strong> GridSFM-Open v1.1 was tested against PowerModels.jl with Ipopt on 899 single-component outages in a synthetic 500-bus grid. Each predicted operating point was also checked independently for power balance and equipment limits.</p>
+        <p class="dek"><strong>The what?</strong> GridSFM inference was 3.75× faster at the median. For the 780 outages both methods labeled feasible, the mean absolute percentage error in generation cost was 0.98%.</p>
+        <p class="dek"><strong>The whoops!</strong> At the 0.50 feasibility-score cutoff, GridSFM flagged just 2 of 114 cases where PowerModels returned no accepted solution. All 899 predicted operating points failed the independent AC audit. The speed makes GridSFM worth testing for outage prioritization, with AC checks still part of the workflow.</p>
+      </section>
+      <div class="article-meta">
+        <strong>Satyaki Banik</strong>
+        <a href="https://www.linkedin.com/in/satyakibanik/">LinkedIn</a>
+        <span>Study updated <time datetime="2026-10-10">Oct 10, 2026</time></span>
+      </div>
+    </header>
+
+    <div class="reading-layout">
+      <aside class="contents">
+        <nav aria-labelledby="contents-title">
+          <h2 id="contents-title" class="micro">In this article</h2>
+          <a href="#introduction">Introduction</a>
+          <a href="#method">How the study works</a>
+          <a href="#benchmark">Feasibility scores</a>
+          <a href="#accuracy">Objective accuracy</a>
+          <a href="#audit">The physics audit</a>
+          <a href="#islanding">Why the solver failed</a>
+          <a href="#runtime">Runtime</a>
+          <a href="#discussion">Implications</a>
+          <a href="#explorer">Case explorer</a>
+          <a href="#references">References</a>
+        </nav>
+      </aside>
+
+      <article id="article" class="paper-article" aria-label="Interactive paper companion">
+        <p class="paper-reference"><span class="micro">Companion to</span> <cite>Physics-Aware Evaluation of GridSFM for Post-Contingency AC Optimal Power Flow</cite> <sup class="citation"><a href="#ref-study" aria-label="Reference 1">[1]</a></sup></p>
+        <p id="load-error" class="error" role="alert" hidden></p>
+
+        <section id="introduction" class="article-section" aria-labelledby="introduction-title">
+          <h2 id="introduction-title">Introduction</h2>
+          <p>After a line, transformer, or generator trips, an operator needs to know whether the remaining grid can meet demand within equipment limits. Alternating-current optimal power flow (AC-OPF) searches for a generator dispatch that meets those constraints while minimizing generation cost. Contingency screening repeats that assessment across many possible outages.</p>
+          <p><strong>GridSFM</strong>, short for Grid Small Foundation Model, is a pretrained neural model from Microsoft Research. Given a grid topology and loading conditions, it predicts bus voltages, generator dispatch, branch flows, and a feasibility score. Microsoft reports that GridSFM can approximate AC-OPF solutions in milliseconds and that its predictions can provide useful starting points for conventional solvers. Those are the developers’ reported results on their evaluation cases. <sup class="citation"><a href="#ref-gridsfm" aria-label="Reference 2">[2]</a></sup></p>
+          <p><strong>Why PowerModels.jl?</strong> To put GridSFM-Open v1.1 to the test on outage screening, I compared it with conventional, deterministic AC-OPF using PowerModels.jl and Ipopt. PowerModels.jl is an open-source Julia framework that can express different power-flow formulations from the same network data. I used its nonlinear AC formulation so the reference could enforce active and reactive power balance and the original equipment limits explicitly. Ipopt is the numerical solver. It searches for a local solution to this nonconvex problem, and a failed solve alone leaves the feasibility of the outage unresolved. <sup class="citation"><a href="#ref-powermodels" aria-label="Reference 4">[4]</a> <a href="#ref-ipopt" aria-label="Reference 5">[5]</a></sup></p>
+          <p><strong>What this study tests.</strong> Across 899 single-component outages, I ask how closely GridSFM matches accepted reference costs and operating states, how well its feasibility score flags reference failures, whether its predicted states independently satisfy the AC equations and limits, and how its inference time compares with the reference solve. The study measures prediction and solve times. Warm-start performance would require a separate experiment. <sup class="citation"><a href="#ref-study" aria-label="Reference 1">[1]</a></sup></p>
+        </section>
+
+        <section id="method" class="article-section" aria-labelledby="method-title">
+          <h2 id="method-title">How the study works</h2>
+          <p>One in-service branch or generator was removed at a time, and both methods were run on the same post-outage network with the original equipment limits. The network was the PGLib 500-bus GOC case, a synthetic transmission grid developed for Challenge 1 of ARPA-E’s Grid Optimization Competition. The independent AC audit checked each GridSFM operating point separately from its feasibility score. <sup class="citation"><a href="#ref-pglib" aria-label="Reference 3">[3]</a> <a href="#ref-audit" aria-label="Reference 6">[6]</a></sup></p>
+          <section class="metrics panel" aria-label="Key benchmark metrics">
+            <div class="metric">
+              <h2 class="micro"><span class="metric-key neutral"></span> Contingencies</h2>
+              <strong id="case-count">—</strong>
+              <p id="case-split">Branch and generator outages</p>
+            </div>
+            <div class="metric">
+              <h2 class="micro"><span class="metric-key blue"></span> GridSFM median speedup</h2>
+              <strong id="median-speedup">—</strong>
+              <p>GridSFM inference vs. PowerModels AC-OPF, per outage</p>
+            </div>
+            <div class="metric">
+              <h2 class="micro"><span class="metric-key green"></span> Objective MAPE</h2>
+              <strong id="objective-mape">—</strong>
+              <p id="objective-cohort">Jointly classified feasible cases</p>
+            </div>
+            <div class="metric">
+              <h2 class="micro"><span class="metric-key orange"></span> Infeasible recall</h2>
+              <strong id="default-recall">—</strong>
+              <p id="default-detected">At the 0.50 score cutoff</p>
+            </div>
+          </section>
+          <p class="figure-caption"><strong>Objective MAPE</strong> is the mean absolute percentage error in generation cost. Each error is measured against the PowerModels cost for the same outage, with its sign removed before averaging. <strong>Infeasible recall</strong> is the share of PowerModels reference failures that GridSFM also flagged as infeasible.</p>
+          <p class="figure-caption">The benchmark held the base network and demand fixed. PowerModels returned 785 accepted references. In the other 114 cases, all branch outages, it returned no solution that met the study’s acceptance rule.</p>
+        </section>
+
+        <section id="benchmark" class="article-section" aria-labelledby="benchmark-title">
+          <h2 id="benchmark-title">The feasibility score missed most reference failures</h2>
+          <p>GridSFM produces a feasibility score between 0 and 1. The paper labels scores <strong>at or above 0.50 as feasible</strong> and lower scores as infeasible. <sup class="citation"><a href="#ref-study" aria-label="Reference 1">[1]</a></sup> Raising this cutoff makes GridSFM label fewer outages feasible. The control changes the predicted label used in the matrix and case explorer. The underlying score and AC audit are calculated separately.</p>
+          <p>At a GridSFM feasibility-score cutoff of 0.50 on the 0–1 scale, GridSFM agreed with 780 of 785 accepted references and flagged just 2 of 114 failures. Overall accuracy was 86.99%, compared with 87.32% for predicting every case feasible. <strong>Balanced accuracy</strong> gives the two reference groups equal weight. It averages the share of accepted references correctly called feasible (99.36%) and the share of reference failures correctly flagged (1.75%). The result was 50.56%, only 0.56 percentage points above the always-feasible baseline. That is poor screening performance because GridSFM rarely caught reference failures. <sup class="citation"><a href="#ref-study" aria-label="Reference 1">[1]</a></sup></p>
+          <article class="panel chart-panel">
+            <div class="card-head">
+              <div>
+                <p class="micro card-kicker">Feasibility classification</p>
+                <h3>Confusion matrix</h3>
+              </div>
+              <label class="micro field cutoff">Score cutoff
+                <span class="select-wrap"><select id="threshold">
+                  <option value="0.50" selected>0.50</option>
+                  <option value="0.90">0.90</option>
+                  <option value="0.95">0.95</option>
+                  <option value="0.98">0.98</option>
+                  <option value="0.99">0.99</option>
+                </select></span>
+              </label>
+            </div>
+            <table class="matrix" aria-describedby="matrix-note">
+              <caption class="visually-hidden">GridSFM predictions by PowerModels reference outcome</caption>
+              <thead><tr><th scope="col">PowerModels</th><th scope="col">GridSFM feasible</th><th scope="col">GridSFM infeasible</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Feasible</th><td class="match"><strong id="tp">—</strong><span>Agreement</span></td><td><strong id="fn">—</strong><span>False infeasible</span></td></tr>
+                <tr><th scope="row">Failed</th><td class="miss"><strong id="fp">—</strong><span>False feasible</span></td><td class="match"><strong id="tn">—</strong><span>Agreement</span></td></tr>
+              </tbody>
+            </table>
+            <p id="matrix-note" class="chart-note" aria-live="polite">PowerModels failures include timeouts and solver errors.</p>
+          </article>
+          <p class="figure-caption">Change the cutoff to see which calls move. At 0.99, GridSFM flags 30 of 114 reference failures and misses 38 accepted references. Both cutoffs are evaluated on the same 899 outages. The improvement at 0.99 describes these cases. A separate test set would show whether it generalizes.</p>
+          <p>To check calibration, the study grouped scores into ranges of width 0.10. The 0.90–1.00 group contained 890 outages. Their average predicted feasibility was 99.53%, while PowerModels accepted 87.53% of them. This gap shows overconfidence in the highest score range.</p>
+          <p><strong>ROC AUC</strong> measures how well the scores rank accepted references above reference failures across all cutoffs. The value of 0.7467 means an accepted reference would score higher than a randomly chosen failure about 75% of the time, counting ties as half. The <strong>Brier score</strong> measures mean squared error between the score and the reference outcome (1 for accepted, 0 for failed). Lower is better. GridSFM scored 0.1257. An outage-blind baseline assigns 87.32% to every case because PowerModels accepted 785 of 899 outages. It uses only that overall rate, with no information about the individual outage. Its Brier score was 0.1107, better than GridSFM’s probability estimates on this cohort. <sup class="citation"><a href="#ref-study" aria-label="Reference 1">[1]</a></sup></p>
+          <article class="panel chart-panel" aria-labelledby="score-figure-title">
+            <h3 id="score-figure-title">Ranking and probability accuracy</h3>
+            <div class="diagnostic-figures">
+              <section aria-labelledby="roc-title">
+                <h4 id="roc-title">ROC curve <span class="micro" id="roc-auc"></span></h4>
+                <svg id="roc-plot" viewBox="0 0 385 246" role="img" aria-label="ROC curve for GridSFM with a diagonal chance baseline and a marker for the selected cutoff">
+                  <path class="roc-grid" d="M46 18H350V198H46ZM46 108H350M198 18V198"></path>
+                  <path class="roc-baseline" d="M46 198L350 18"></path>
+                  <path id="roc-curve"></path><circle id="roc-marker" r="5"></circle>
+                  <text x="39" y="22" text-anchor="end">100%</text><text x="39" y="202" text-anchor="end">0%</text>
+                  <text x="46" y="216" text-anchor="middle">0%</text><text x="350" y="216" text-anchor="middle">100%</text>
+                  <text x="198" y="238" text-anchor="middle">Reference failures called feasible</text>
+                  <text x="15" y="108" text-anchor="middle" transform="rotate(-90 15 108)">Accepted references called feasible</text>
+                </svg>
+                <label class="micro" for="roc-cutoff">ROC score cutoff</label>
+                <input id="roc-cutoff" class="runtime-cursor" type="range" min="0" max="1" step="0.001" value="0.5">
+                <p class="figure-caption" id="roc-readout" aria-live="polite"></p>
+              </section>
+              <section aria-labelledby="brier-title">
+                <h4 id="brier-title">Brier score <span class="micro">Lower is better</span></h4>
+                <div class="bar-label"><span>GridSFM</span><strong id="brier-model-value">—</strong></div>
+                <div class="objective-track" aria-hidden="true"><div class="bar blue" id="brier-model-bar"></div></div>
+                <div class="bar-label"><span>Constant baseline</span><strong id="brier-baseline-value">—</strong></div>
+                <div class="objective-track" aria-hidden="true"><div class="bar green" id="brier-baseline-bar"></div></div>
+                <label class="micro" for="brier-probability">Baseline probability <output id="brier-probability-value" for="brier-probability"></output></label>
+                <input id="brier-probability" class="runtime-cursor" type="range" min="0" max="100" step="0.01" value="87.32">
+                <button type="button" id="brier-reset">Use observed rate</button>
+                <p class="figure-caption">Apply one probability to every outage and see how its error changes. Both bars share a 0–1 scale.</p>
+              </section>
+            </div>
+            <p class="chart-note">The ROC slider moves independently of the confusion matrix. The diagonal shows chance ranking. The Brier control tests how well a constant probability fits these 899 outcomes.</p>
+          </article>
+          <details class="paper-figure">
+            <summary class="micro">View the paper’s calibration figure</summary>
+            <img src="paper/fig/classification_calibration.png" loading="lazy" alt="The manuscript’s confusion matrix and reliability diagram. The largest bin contains 890 cases and falls below the perfect-calibration line.">
+          </details>
+        </section>
+
+        <section id="accuracy" class="article-section" aria-labelledby="accuracy-title">
+          <h2 id="accuracy-title">Objective error was under 1% on average</h2>
+          <p>For the 780 cases that PowerModels accepted and GridSFM scored at or above 0.50 on its feasibility scale, the mean absolute percentage error in generation cost was 0.98%. The model underestimated cost by 0.95% on average.</p>
+          <div class="panel chart-panel objective-panel">
+            <div class="card-head">
+              <div><p class="micro card-kicker">Generation cost by matched outage</p><h3>Cases within tolerance</h3></div>
+              <label class="micro field">Error tolerance
+                <span class="select-wrap"><select id="objective-tolerance">
+                  <option value="0.5">0.5%</option><option value="1" selected>1%</option><option value="2">2%</option><option value="5">5%</option>
+                </select></span>
+              </label>
+            </div>
+            <div class="objective-result" aria-live="polite">
+              <strong id="objective-share">—</strong>
+              <span id="objective-count">Waiting for paired cases…</span>
+            </div>
+            <div class="objective-track" aria-hidden="true"><div id="objective-bar" class="bar green"></div></div>
+            <p class="chart-note">The paired cohort stays fixed at the paper’s 0.50 feasibility cutoff.</p>
+          </div>
+          <p class="figure-caption">Each pair is the GridSFM cost estimate and PowerModels reference cost for the same outage. With 2% selected, the figure counts estimates within 2% above or below the reference cost. The lower predicted costs came from operating points that failed the AC audit.</p>
+          <article class="panel chart-panel relative-errors" aria-labelledby="relative-title">
+            <h3 id="relative-title">Voltage and branch-flow errors</h3>
+            <div class="bar-label"><strong>Voltage magnitude</strong><span>0.002224 p.u. MAE · 0.21%</span></div>
+            <div class="objective-track" aria-hidden="true"><div class="bar green" style="width:2.08%"></div></div>
+            <div class="bar-label"><strong>Directional branch active power</strong><span>11.35 MW MAE · 9.89%</span></div>
+            <div class="objective-track" aria-hidden="true"><div class="bar blue" style="width:98.87%"></div></div>
+            <div class="relative-axis" aria-hidden="true"><span>0%</span><span>5%</span><span>10% of reference magnitude</span></div>
+            <p class="chart-note">Relative MAE divides the reported mean absolute error by the average absolute PowerModels reference magnitude over the same 780 outages. Those reference averages are 1.068 p.u. for voltage and 114.76 MW for directional branch flow, with both branch directions included. Each outage is weighted equally. This avoids dividing by individual flows that may be near zero. <sup class="citation"><a href="#ref-audit" aria-label="Reference 6">[6]</a></sup></p>
+          </article>
+        </section>
+
+        <section id="audit" class="article-section" aria-labelledby="audit-title">
+          <h2 id="audit-title">A close prediction can still fail AC balance</h2>
+          <p>At each bus, net injected power must equal net power flowing out, for both active power (P, in MW) and reactive power (Q, in MVAr). The audit reconstructed flows from GridSFM’s voltages and compared them with generation, demand, and shunt injections. GridSFM kept voltage and generator outputs within their individual limits, but the flows and injections failed to balance. These mismatches violate the AC power-balance equations and make the predicted operating point infeasible. <sup class="citation"><a href="#ref-audit" aria-label="Reference 6">[6]</a></sup></p>
+          <article class="panel chart-panel">
+            <div class="card-head">
+              <div><p class="micro card-kicker">GridSFM operating points</p><h3>AC consistency</h3></div>
+              <span class="tag warn"><span aria-hidden="true">● ● ○</span> Audit failures</span>
+            </div>
+            <p class="audit-callout"><strong id="audit-passed">—</strong><span>passed the AC audit. All 899 GridSFM-predicted operating points failed at least one check. A pass requires power balance and compliance with equipment limits within the audit tolerances.</span></p>
+            <table class="balance-table">
+              <caption>Mean per-case nodal balance error (MAE)</caption>
+              <thead><tr><th scope="col">Cohort</th><th scope="col">P (MW)</th><th scope="col">Q (<span class="unit">MVAr</span>)</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">PowerModels accepted + GridSFM predicted feasible</th><td id="joint-p">—</td><td id="joint-q">—</td></tr>
+                <tr><th scope="row">PowerModels failed</th><td id="failed-p">—</td><td id="failed-q">—</td></tr>
+              </tbody>
+            </table>
+            <p class="chart-note">The audit checks nodal balance, AC branch flows, and equipment limits.</p>
+          </article>
+          <p class="figure-caption">The first row covers 780 outages with an accepted PowerModels solution and a GridSFM feasibility score of 0.50 or higher. It is a comparison of labels. The values are average absolute power-balance mismatches across buses and outages, where zero is ideal. For example, reactive mismatch averaged 28.86 MVAr in the reference-failure group, more than twice the 13.35 MVAr in the first group.</p>
+          <p class="figure-caption">Every case in the two cohorts shown exceeded the largest tested balance tolerance of 10 MW and 10 MVAr. Thermal violations appeared in 772 of the 780 jointly feasible predictions and 110 of the 114 reference failures.</p>
+        </section>
+
+        <section id="islanding" class="article-section" aria-labelledby="islanding-title">
+          <h2 id="islanding-title">Why PowerModels failed on 114 outages</h2>
+          <p>PowerModels reoptimized generator output after each outage. Each online generator could move within its original active-power range, and its online status stayed fixed unless it was the outaged component.</p>
+          <p>In 90 cases, the sum of the island’s online generator minimums exceeded its demand plus an upper bound on losses, including shunt consumption. Even dispatching every online unit at its minimum left excess power with nowhere to go. In 19 other cases, islands lost all generation, stranding 14.2–157.1 MW.</p>
+          <p>Both methods used the same outage IDs and original generator minimums. The input data match on those minimums for all 171 online generators. Across those 90 surplus cases, GridSFM’s predicted generator outputs stayed within the audited bounds, but all 90 failed active-power balance. Using 0.50 as the cutoff on its 0–1 feasibility score, GridSFM still labeled 88 of them feasible. <sup class="citation"><a href="#ref-audit" aria-label="Reference 6">[6]</a></sup></p>
+          <article class="panel chart-panel">
+            <div class="card-head">
+              <div><p class="micro card-kicker">PowerModels failures</p><h3>Failure diagnoses</h3></div>
+              <span class="tag" id="failed-count">— cases</span>
+            </div>
+            <ul class="diagnoses" id="diagnoses"></ul>
+            <p class="chart-note">Schematics show representative outages. Bar lengths above each illustration show the share of the 114 reference failures.</p>
+          </article>
+          <template id="example-island_excess_mandatory_Pmin">
+            <figure class="diagnosis-illustration">
+              <svg viewBox="0 0 320 112" aria-hidden="true">
+                <rect class="island-outline" x="12" y="9" width="237" height="94" rx="8"/>
+                <path d="M70 33h42v46H70m42-23h75m30 0h39m19 0h28"/>
+                <circle class="supply" cx="54" cy="33" r="15"/><circle class="supply" cx="54" cy="79" r="15"/>
+                <path d="M46 33q4-8 8 0t8 0m-16 46q4-8 8 0t8 0"/>
+                <path class="load" d="M174 42h26v27h-26zM187 69v14m-8 0h16"/>
+                <path class="fault" d="M259 47l14 18m0-18-14 18"/>
+                <path class="fault" d="M134 34h25m-8-7 8 7-8 7"/>
+                <text x="126" y="91">ISLAND</text>
+              </svg>
+              <figcaption><strong>26.355 MW minimum · 20.789 MW demand</strong>
+                <p>Bus 307 cannot export the 5.566 MW surplus. With both generator minimums set to zero in a diagnostic rerun, PowerModels solved with each unit producing 10.394 MW.</p>
+                <a href="?outage=branch-424#explorer">Inspect outage 424</a>
+              </figcaption>
+            </figure>
+          </template>
+          <template id="example-load_island_without_generator">
+            <figure class="diagnosis-illustration">
+              <svg viewBox="0 0 320 112" aria-hidden="true">
+                <rect class="island-outline" x="164" y="9" width="142" height="94" rx="8"/>
+                <circle class="supply" cx="42" cy="54" r="21"/><path d="M31 54q6-10 11 0t11 0m10 0h58m24 0h69"/>
+                <path class="fault" d="M123 44l19 20m0-20-19 20"/>
+                <path class="load" d="M214 36h37v37h-37zM232 73v13m-10 0h20"/>
+                <text x="171" y="27">ISLAND</text>
+              </svg>
+              <figcaption><strong>0 MW supply · 102.98 MW demand</strong>
+                <p>Bus 27 lost its connection to the grid and had no local generator. Across the 19 such outages, isolated demand ranged from 14.2 to 157.1 MW.</p>
+                <a href="?outage=branch-34#explorer">Inspect outage 34</a>
+              </figcaption>
+            </figure>
+          </template>
+          <template id="example-thermal_limits_implicated">
+            <figure class="diagnosis-illustration">
+              <svg viewBox="0 0 320 112" aria-hidden="true">
+                <path d="M35 24v66m250-66v66M35 56h250"/>
+                <path class="fault" d="M95 56h130m-15-11 15 11-15 11"/>
+                <path d="M142 30q-7-7 0-14m19 14q-7-7 0-14m19 14q-7-7 0-14"/>
+                <text x="112" y="86">BRANCH RATING</text>
+              </svg>
+              <figcaption><strong>3 cases solved after branch ratings were relaxed</strong>
+                <p>PowerModels found solutions after raising the apparent-power limits on surviving lines and transformers. This implicates branch loading limits.</p>
+                <a href="?outage=branch-70#explorer">Outage 70</a> · <a href="?outage=branch-82#explorer">Outage 82</a> · <a href="?outage=branch-277#explorer">Outage 277</a>
+              </figcaption>
+            </figure>
+          </template>
+          <template id="example-solver_outcome_unresolved">
+            <figure class="diagnosis-illustration">
+              <svg viewBox="0 0 320 112" aria-hidden="true">
+                <path d="M25 19v74h256"/>
+                <path class="solver-trace" d="M41 31l30 25 28-6 30 25 29-12 26 17 24-14"/>
+                <path class="fault" d="M200 58l16 16m0-16-16 16"/>
+                <text x="223" y="71">STOP</text>
+              </svg>
+              <figcaption><strong>1 unresolved case</strong>
+                <p>Ipopt’s restoration phase stopped without producing an accepted solution. The cause of failure remains undetermined. The trace is illustrative.</p>
+                <a href="?outage=branch-261#explorer">Inspect outage 261</a>
+              </figcaption>
+            </figure>
+          </template>
+          <template id="example-island_insufficient_Pmax">
+            <figure class="diagnosis-illustration">
+              <svg viewBox="0 0 320 112" aria-hidden="true">
+                <rect class="island-outline" x="12" y="9" width="237" height="94" rx="8"/>
+                <circle class="supply" cx="50" cy="56" r="19"/><path d="M40 56q5-9 10 0t10 0m9 0h106m47 0h35m19 0h27"/>
+                <path class="load" d="M175 34h47v44h-47zM198 78v14m-11 0h22"/>
+                <path class="fault" d="M259 47l14 18m0-18-14 18m-137-29h30m-8-7 8 7-8 7"/>
+                <text x="93" y="89">ISLAND</text>
+              </svg>
+              <figcaption><strong>4 MW / 1.864 MVAr maximum supply</strong>
+                <p>Bus 330 needed 28.607 MW and 6.953 MVAr. Its online generators fell short in both active and reactive power, even at maximum output.</p>
+                <a href="?outage=branch-432#explorer">Inspect outage 432</a>
+              </figcaption>
+            </figure>
+          </template>
+          <p>The benchmark compares GridSFM and PowerModels under the same original equipment limits. Giving either method permission to lower a generator minimum or shut down another unit changes the post-outage problem. A comparison that allows those corrective actions would need the same rules for both methods.</p>
+        </section>
+
+        <section id="runtime" class="article-section" aria-labelledby="runtime-title">
+          <h2 id="runtime-title">Inference was faster than the reference solve</h2>
+          <p>The median speedup across per-case runtime ratios was 3.75×. A few long PowerModels solves increased the mean ratio to 5.22×. The GridSFM timer covered a single prediction call, including internal graph preprocessing and model execution.</p>
+          <article class="panel chart-panel runtime">
+            <div class="card-head">
+              <div>
+                <p class="micro card-kicker">Runtime comparison</p>
+                <h3>Time per case</h3>
+              </div>
+              <label class="micro field">Statistic
+                <span class="select-wrap"><select id="runtime-stat">
+                  <option value="median">Median</option>
+                  <option value="mean">Mean</option>
+                  <option value="p95">P95</option>
+                </select></span>
+              </label>
+            </div>
+            <div class="runtime-chart" aria-live="polite">
+              <div class="runtime-grid">
+                <div class="runtime-row">
+                  <div class="bar-label"><span>PowerModels AC-OPF</span><strong id="pm-runtime">—</strong></div>
+                  <div class="bar-track"><div id="pm-bar" class="bar blue"></div></div>
+                </div>
+                <div class="runtime-row">
+                  <div class="bar-label"><span>GridSFM inference</span><strong id="model-runtime">—</strong></div>
+                  <div class="bar-track"><div id="model-bar" class="bar green"></div></div>
+                </div>
+              </div>
+              <div class="axis" aria-hidden="true"><span>0</span><span>0.5</span><span>1.0</span><span>1.5</span><span>2.0 s</span></div>
+            </div>
+            <p class="chart-note">Model loading is outside the inference timer.</p>
+          </article>
+          <article class="panel chart-panel" aria-labelledby="runtime-plot-title">
+            <div class="card-head runtime-plot-head">
+              <h3 id="runtime-plot-title">Runtime across outages</h3>
+              <div class="runtime-filters">
+                <label class="micro field">Outage type
+                  <span class="select-wrap"><select id="runtime-outage-type">
+                    <option value="all">All outages</option><option value="branch">Branch</option><option value="generator">Generator</option>
+                  </select></span>
+                </label>
+                <label class="micro field">Time scale
+                  <span class="select-wrap"><select id="runtime-scale"><option value="log">Logarithmic</option><option value="linear">Linear</option></select></span>
+                </label>
+              </div>
+            </div>
+            <ul class="runtime-legend" aria-label="Plot legend">
+              <li><span class="metric-key blue" aria-hidden="true"></span> PowerModels AC-OPF</li>
+              <li><span class="metric-key green" aria-hidden="true"></span> GridSFM inference</li>
+            </ul>
+            <svg id="runtime-plot" viewBox="0 0 760 280" role="img" aria-labelledby="runtime-svg-title runtime-svg-description">
+              <title id="runtime-svg-title">Per-outage runtime comparison</title>
+              <desc id="runtime-svg-description">Two dots per outage show PowerModels solve time and GridSFM inference time. Use the outage selector below for exact values.</desc>
+              <g id="runtime-plot-data"></g>
+              <g id="runtime-plot-selection" aria-hidden="true" pointer-events="none"></g>
+            </svg>
+            <label class="micro runtime-selector" for="runtime-cursor">Select an outage</label>
+            <input id="runtime-cursor" class="runtime-cursor" type="range" min="1" max="899" value="1" aria-describedby="runtime-plot-note">
+            <dl class="runtime-readout">
+              <div><dt>Outage</dt><dd id="runtime-case">—</dd></div>
+              <div><dt>PowerModels</dt><dd id="runtime-pm-value">—</dd></div>
+              <div><dt>GridSFM</dt><dd id="runtime-model-value">—</dd></div>
+            </dl>
+            <p id="runtime-plot-note" class="chart-note">Hover, tap, or use the slider to inspect an outage. Cases are ordered by type and then by outage ID. The logarithmic scale keeps short runs visible alongside solver timeouts.</p>
+          </article>
+          <p class="figure-caption">These timings cover inference and the reference solve. An end-to-end comparison would also measure verification, repair, and any fallback solves. <sup class="citation"><a href="#ref-study" aria-label="Reference 1">[1]</a></sup></p>
+        </section>
+
+        <section id="discussion" class="article-section" aria-labelledby="discussion-title">
+          <h2 id="discussion-title">What this means for screening</h2>
+          <ul class="screening-points">
+            <li><strong>Avoid using the score as the sole screening gate.</strong> At the 0.50 cutoff, GridSFM missed 112 of 114 reference failures. Use the scores to study prioritization and keep independent checks on cases marked feasible.</li>
+            <li><strong>Verify AC feasibility before using a predicted dispatch.</strong> All 899 predicted operating points failed at least one AC check. A close cost estimate and a feasible label each leave the power-balance question open.</li>
+            <li><strong>Measure time to a verified feasible point.</strong> GridSFM’s 3.75× median speedup measures inference. A warm start feeds GridSFM’s predicted voltages and dispatch to Ipopt as its initial guess. Measure the full time to check the result, correct any violations through optimization, and run a fresh conventional solve if the warm start fails.</li>
+            <li><strong>Validate beyond this network before choosing a cutoff.</strong> The study used one grid, one loading configuration, and one model checkpoint. PowerModels returned an accepted solution for all 171 generator outages. This lets us measure agreement on those successes. Measuring whether GridSFM can catch generator-outage failures requires a benchmark with examples of those failures.</li>
+          </ul>
+        </section>
+
+        <section id="explorer" class="article-section" aria-labelledby="explorer-title">
+          <div class="explorer-heading">
+            <h2 id="explorer-title">Explore the outage records</h2>
+            <a class="text-link micro" href="data/case500-results.csv" download>Download CSV</a>
+          </div>
+          <p>Filter by outage type or reference outcome, then open a case to inspect the solver status, predicted score, and largest nodal residuals. The GridSFM column follows the cutoff selected in the confusion matrix.</p>
+          <p id="explorer-cutoff" class="micro explorer-cutoff">GridSFM cutoff 0.50</p>
+          <div class="panel explorer-panel">
+            <div class="explorer-controls">
+              <label class="micro field">Case ID
+                <input id="search" type="search" inputmode="numeric" placeholder="e.g. 261" autocomplete="off">
+              </label>
+              <label class="micro field">Outage type
+                <span class="select-wrap"><select id="outage-type">
+                  <option value="all">All outages</option><option value="branch">Branch</option><option value="generator">Generator</option>
+                </select></span>
+              </label>
+              <label class="micro field">Reference outcome
+                <span class="select-wrap"><select id="outcome">
+                  <option value="all">All outcomes</option><option value="feasible">Feasible</option><option value="failed">Failed</option><option value="missed">False feasible</option>
+                </select></span>
+              </label>
+              <label class="micro field">Sort by
+                <span class="select-wrap"><select id="case-sort">
+                  <option value="id">Case ID</option><option value="probability">Score (highest)</option><option value="maxP">P residual (largest)</option><option value="maxQ">Q residual (largest)</option>
+                </select></span>
+              </label>
+            </div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Case results table">
+              <table class="case-table">
+                <thead><tr><th scope="col">Outage</th><th scope="col">PowerModels</th><th scope="col">GridSFM</th><th scope="col">Score</th><th scope="col">Max P (MW)</th><th scope="col">Max Q (<span class="unit">MVAr</span>)</th><th scope="col">Overloads</th></tr></thead>
+                <tbody id="case-rows"></tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <p id="results-count" aria-live="polite">Loading cases…</p>
+              <div><button type="button" id="previous" disabled>Previous</button><button type="button" id="next" disabled>Next</button></div>
+            </div>
+          </div>
+        </section>
+        <section id="references" class="article-section" aria-labelledby="references-title">
+          <h2 id="references-title">References</h2>
+          <ol class="references">
+            <li id="ref-study">Satyaki Banik. <cite>Physics-Aware Evaluation of GridSFM for Post-Contingency AC Optimal Power Flow.</cite> arXiv link pending.</li>
+            <li id="ref-gridsfm">W. Yang, A. B. Mattos Lima, T. V. Spina, S. Fowers, B. Zhang, and C. White. <cite>GridSFM: A Foundation Model for AC Optimal Power Flow.</cite> Microsoft Research, 2026. <a href="https://www.microsoft.com/en-us/research/publication/gridsfm-a-foundation-model-for-ac-optimal-power-flow/">White paper</a> · <a href="https://huggingface.co/microsoft/GridSFM_Open/tree/main">GridSFM-Open checkpoint</a>.</li>
+            <li id="ref-pglib">IEEE PES PGLib-OPF Task Force. <cite>The Power Grid Library for Benchmarking AC Optimal Power Flow Algorithms.</cite> 2019. <a href="https://arxiv.org/abs/1908.02788">Benchmark report</a> · <a href="https://github.com/power-grid-lib/pglib-opf/blob/v23.07/pglib_opf_case500_goc.m">500-bus GOC case</a>.</li>
+            <li id="ref-powermodels">C. Coffrin, R. Bent, K. Sundar, Y. Ng, and M. Lubin. <cite>PowerModels.jl: An Open-Source Framework for Exploring Power Flow Formulations.</cite> PSCC, 2018. <a href="https://arxiv.org/abs/1711.01728">Paper</a> · <a href="https://github.com/lanl-ansi/PowerModels.jl">Software</a>.</li>
+            <li id="ref-ipopt">A. Wächter and L. T. Biegler. <cite>On the implementation of an interior-point filter line-search algorithm for large-scale nonlinear programming.</cite> Mathematical Programming 106, 25–57, 2006. <a href="https://doi.org/10.1007/s10107-004-0559-y">Ipopt paper</a>.</li>
+            <li id="ref-audit">Case500 benchmark and independent AC physics audit. October 2026. <a href="data/benchmark-summary.md" download>Benchmark report</a> · <a href="data/physics-audit.md" download>Audit report</a> · <a href="data/case500-results.csv" download>Case data</a>.</li>
+          </ol>
+        </section>
+      </article>
+    </div>
+
+    <footer class="footer">
+      <p>GridSFM · PGLib-OPF case500 · 100 MVA base</p>
+      <div class="footer-links">
+        <a class="text-link" href="data/benchmark-summary.md" download>Benchmark report</a>
+        <a class="text-link" href="data/physics-audit.md" download>Physics audit</a>
+      </div>
+    </footer>
+  </main>
+
+  <dialog id="case-dialog" aria-labelledby="case-title">
+    <div class="dialog-head">
+      <div><p class="micro card-kicker">Contingency details</p><h2 id="case-title"></h2></div>
+      <form method="dialog"><button type="submit" autofocus>Close</button></form>
+    </div>
+    <dl id="case-details" class="case-details"></dl>
+    <p id="case-diagnosis" class="chart-note"></p>
+  </dialog>
+</body>
+</html>

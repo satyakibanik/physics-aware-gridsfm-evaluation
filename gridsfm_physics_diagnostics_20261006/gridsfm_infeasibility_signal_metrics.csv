@@ -1,0 +1,9 @@
+signal,n,roc_auc_for_pm_infeasible,average_precision_for_pm_infeasible,score_direction
+one_minus_feasibility_probability,899,0.7467203039445747,0.3127700441232558,higher means more infeasible
+predicted_branch_overload_count,899,0.5568946250977761,0.16020891017347322,higher means more infeasible
+gridsfm_max_branch_overload_percent,899,0.6022348865795061,0.23509647587609245,higher means more infeasible
+gridsfm_total_overload_percent,899,0.6380824673147838,0.2386531396699383,higher means more infeasible
+p_balance_mae_pu,899,0.49698290311766674,0.1678697251502438,higher means more infeasible
+p_balance_max_pu,899,0.8851156553804895,0.5432787554280843,higher means more infeasible
+q_balance_mae_pu,899,0.8336573918873618,0.6229870094351291,higher means more infeasible
+q_balance_max_pu,899,0.8007598614370321,0.5489143527151277,higher means more infeasible

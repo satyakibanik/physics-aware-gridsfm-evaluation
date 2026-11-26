@@ -1,0 +1,9 @@
+cohort,threshold_mw_mvar,n,active_cases,reactive_cases
+PM_failed114,0.01,114,114,114
+PM_failed114,0.1,114,114,114
+PM_failed114,1.0,114,114,114
+PM_failed114,10.0,114,114,114
+joint_feasible780,0.01,780,780,780
+joint_feasible780,0.1,780,780,780
+joint_feasible780,1.0,780,780,780
+joint_feasible780,10.0,780,780,780
