@@ -1,7 +1,7 @@
 """Run a GridSFM N-1 comparison against PowerModels results.
 
 Usage:
-    python run_gridsfm_n1_compare.py \
+    python scripts/python/run_gridsfm_n1_compare.py \
         --grid <base_grid.json> \
         --pm-results <pm_results.csv> \
         [--output <comparison.csv>] \
@@ -12,13 +12,13 @@ Usage:
         [--gpu <index>] \
         [--limit <n>]
 
-See BENCHMARK.md for a case500 example from this repository.
+See guides/BENCHMARK.md for a case500 example from this repository.
 
 Arguments:
     --grid <base_grid.json>: Base GridSFM heterogeneous graph JSON for the network.
     --pm-results <pm_results.csv>: PowerModels N-1 CSV containing outage metadata and solver results.
     --checkpoint <model.pt>: Optional GridSFM checkpoint path to load (default: checkpoints/gridsfm_open_v1.1.pt).
-    --output <comparison.csv>: Output CSV path for the matched GridSFM vs. PowerModels comparison table (default: case500_n1_powermodels_vs_gridsfm.csv).
+    --output <comparison.csv>: Output CSV path for the matched GridSFM vs. PowerModels comparison table (default: results/benchmark/case500_n1_powermodels_vs_gridsfm.csv).
     --gpu <index>: GPU index to use when CUDA is available; defaults to CPU when omitted or unavailable.
     --limit <n>: Maximum number of contingencies to process; 0 means no limit.
 
@@ -316,7 +316,7 @@ def predicted_violations(graph, out):
 
 
 def main():
-
+    benchmark_dir = Path(__file__).resolve().parents[2] / "results/benchmark"
     parser = argparse.ArgumentParser()
 
     parser.add_argument("--grid", required=True)
@@ -327,15 +327,15 @@ def main():
     )
     parser.add_argument(
         "--output",
-        default="case500_n1_powermodels_vs_gridsfm.csv"
+        default=benchmark_dir / "case500_n1_powermodels_vs_gridsfm.csv"
     )
     parser.add_argument("--gpu", type=int, default=-1)
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--base-mva", type=float, default=100.0,
                         help="MVA base used to convert per-unit P/Q residuals (default: 100)")
-    parser.add_argument("--pm-bus-results", default="powermodels_n1_bus_results.csv")
-    parser.add_argument("--pm-generator-results", default="powermodels_n1_generator_results.csv")
-    parser.add_argument("--pm-branch-results", default="powermodels_n1_branch_results.csv")
+    parser.add_argument("--pm-bus-results", default=benchmark_dir / "powermodels_n1_bus_results.csv")
+    parser.add_argument("--pm-generator-results", default=benchmark_dir / "powermodels_n1_generator_results.csv")
+    parser.add_argument("--pm-branch-results", default=benchmark_dir / "powermodels_n1_branch_results.csv")
     parser.add_argument("--bus-output", default=None,
                         help="Per-bus voltage comparison CSV (default: <output stem>_bus.csv)")
     parser.add_argument("--generator-output", default=None,

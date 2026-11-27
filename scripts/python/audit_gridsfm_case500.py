@@ -1,9 +1,9 @@
 """Audit the saved case500 predictions and separate P/Q diagnostic outcomes.
 
-Run with python audit_gridsfm_case500.py after
+Run with python scripts/python/audit_gridsfm_case500.py after
 separate_pq_limits.jl has exported the parsed PowerModels network. GridSFM is
 rerun only for the 114 cases lacking feasible-reference sidecars; those raw
-predictions are cached. Audit results and the report go to pq_gridsfm_audit_20261010.
+predictions are cached. Audit results and the report go to results/physics-audit.
 All power conversions use the parsed case's baseMVA. The audit independently
 recomputes AC branch flows and checks both models against original case limits.
 """
@@ -14,9 +14,9 @@ import math
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parent
-OUT = ROOT / "pq_gridsfm_audit_20261010"
-STEM = ROOT / "case500_n1_powermodels_vs_gridsfm_20261006_physics"
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "results/physics-audit"
+STEM = ROOT / "results/benchmark/case500_n1_powermodels_vs_gridsfm_20261006_physics"
 TOL = 1e-4  # p.u.; 0.01 MW/MVAr on the 100 MVA base; descriptive audit tolerance
 BOUND_TOL = 1e-5
 FLOW_TOL = 1e-3  # accommodate float32 AC-flow evaluation; 0.1 MW/MVAr at base 100
@@ -34,7 +34,7 @@ def cache_missing_predictions(cases, checkpoint):
     if todo:
         from gridsfm import load_model, load_pyg_json, predict
         from run_gridsfm_n1_compare import remove_branch, AC_LINE, TRANSFORMER
-        gridpath = ROOT / "inputData/case500_goc_base.pyg.json"
+        gridpath = ROOT / "data/inputs/case500_goc_base.pyg.json"
         metadata = json.loads(gridpath.read_text())["metadata"]
         base = load_pyg_json(str(gridpath))
         model = load_model(str(checkpoint), device="cpu")
@@ -486,12 +486,12 @@ def main(checkpoint):
     OUT.mkdir(exist_ok=True)
     network=json.loads((OUT/"powermodels_network.json").read_text())
     cases=pd.read_csv(STEM.with_suffix(".csv"))
-    pm=pd.read_csv(ROOT/"pglib_opf_case500_n1_results.csv")
+    pm=pd.read_csv(ROOT/"results/benchmark/pglib_opf_case500_n1_results.csv")
     cases=cases.merge(pm[["outage_type","outage_id","acopf_termination_status"]],on=["outage_type","outage_id"],validate="one_to_one")
     cache=cache_missing_predictions(cases, checkpoint)
     bus=pd.read_csv(str(STEM)+"_bus.csv"); gen=pd.read_csv(str(STEM)+"_generator.csv"); branch=pd.read_csv(str(STEM)+"_branch.csv")
     bg,gg,fg=groups(bus),groups(gen),groups(branch)
-    graph=json.loads((ROOT/"inputData/case500_goc_base.pyg.json").read_text())
+    graph=json.loads((ROOT/"data/inputs/case500_goc_base.pyg.json").read_text())
     metadata=graph["metadata"]
     graph_ends={}
     for family,ids in [("ac_line",metadata["ac_line_branch_ids"]),("transformer",metadata["transformer_branch_ids"])]:

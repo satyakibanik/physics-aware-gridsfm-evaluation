@@ -1,10 +1,12 @@
 # Verify the one original-P-only solve whose solver status was nearly feasible.
 # Preserve its status while independently measuring violations of the modified OPF.
 using PowerModels, Ipopt, JuMP, JSON
+
+const ROOT = dirname(dirname(@__DIR__))
 outage_id=get(ENV,"PGLIB_VERIFY_OUTAGE","424")
 relax_q=get(ENV,"PGLIB_VERIFY_Q","false")=="true"
 strict=get(ENV,"PGLIB_VERIFY_STRICT","false")=="true"
-network=PowerModels.parse_file(joinpath(@__DIR__,"data/pglib_opf_case500_goc.m"))
+network=PowerModels.parse_file(joinpath(ROOT, "data", "inputs", "pglib_opf_case500_goc.m"))
 network["branch"][outage_id]["br_status"]=0
 for gen in values(network["gen"])
     gen["pmin"]=-1e5; gen["pmax"]=1e5
@@ -26,7 +28,7 @@ report=Dict("outage_id"=>parse(Int,outage_id),"scenario"=>(relax_q ? "original_P
     "audit_tolerance"=>1e-5,"strict_solver_tolerances"=>strict,
     "worst_violations"=>[Dict("constraint"=>string(c),"violation"=>v)
         for (c,v) in sort(collect(violations);by=x->-x.second)[1:min(8,length(violations))]])
-out=joinpath(@__DIR__,"pq_gridsfm_audit_20261010",
+out=joinpath(ROOT, "results", "physics-audit",
     strict ? "strict_solution_verification_$(outage_id).json" :
     relax_q ? "combined_solution_verification.json" : "near_solution_verification.json")
 open(out,"w") do io;JSON.print(io,report,2);end

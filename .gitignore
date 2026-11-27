@@ -17,5 +17,7 @@ powermodels_n1_*_results.csv
 case500_n1_powermodels_vs_gridsfm_*_bus.csv
 case500_n1_powermodels_vs_gridsfm_*_generator.csv
 case500_n1_powermodels_vs_gridsfm_*_branch.csv
-pq_gridsfm_audit_20261010/failed_case_predictions.json
+results/physics-audit/failed_case_predictions.json
+results/failure-diagnostics/pglib_case500_failure_reruns.csv
+results/benchmark/case500_n1_powermodels_vs_gridsfm.csv
 rerun/

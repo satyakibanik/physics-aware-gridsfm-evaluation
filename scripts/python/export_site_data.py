@@ -26,7 +26,7 @@ FIELDS = {
 
 
 def export(source, destination):
-    audit = source / "pq_gridsfm_audit_20261010"
+    audit = source / "results/physics-audit"
     destination.mkdir(parents=True, exist_ok=True)
     with (audit / "all_case_audit.csv").open(newline="") as file:
         rows = list(csv.DictReader(file))
@@ -50,21 +50,18 @@ def export(source, destination):
         writer.writeheader()
         writer.writerows({field: row[field] for field in FIELDS} for row in rows)
 
-    summary = (source / "summary-benchmarks.md").read_text()
-    summary = summary.replace("(pq_gridsfm_audit_20261010/report.md)", "(physics-audit.md)")
-    # Retain upstream filenames as references when their artifacts are outside this export.
-    summary = re.sub(
-        r"\[([^\]]+)\]\((?!physics-audit\.md\))([^\s)]+)\)",
-        lambda match: f"{match[1]} (`{match[2]}`)" if match[1] != match[2] else f"`{match[1]}`",
-        summary,
-    )
+    summary = (source / "guides/summary-benchmarks.md").read_text()
+    summary = summary.replace("(../results/physics-audit/report.md)", "(physics-audit.md)")
+    # Repository links must still work when the report is downloaded from Pages.
+    repository_url = "https://github.com/satyakibanik/physics-aware-gridsfm-evaluation/blob/main/"
+    summary = re.sub(r"\]\(\.\./([^\s)]+)\)", rf"]({repository_url}\1)", summary)
     (destination / "benchmark-summary.md").write_text(summary)
     (destination / "physics-audit.md").write_text((audit / "report.md").read_text())
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    root = Path(__file__).resolve().parent
+    root = Path(__file__).resolve().parents[2]
     parser.add_argument("source", nargs="?", type=Path, default=root, help="Study checkout (defaults to this repository)")
     args = parser.parse_args()
     export(args.source, root / "docs" / "data")

@@ -8,7 +8,7 @@ capture the returned solver diagnostics / Julia exception. Results are written
 to a compact CSV for merging with the baseline diagnostics.
 
 Run from the repository root:
-  julia --project=power_grid/US/topology_solver_pipeline diagnose_pglib_case500_failures.jl
+  julia --project=scripts/julia scripts/julia/diagnose_pglib_case500_failures.jl
 
 Environment variables:
   PGLIB_FAILURE_INPUT (baseline CSV; defaults to pglib_opf_case500_n1_results.csv)
@@ -22,9 +22,10 @@ Environment variables:
 using Ipopt
 using PowerModels
 
-const CASE_FILE = joinpath(@__DIR__, "data", "pglib_opf_case500_goc.m")
-const INPUT_FILE = get(ENV, "PGLIB_FAILURE_INPUT", joinpath(@__DIR__, "pglib_opf_case500_n1_results.csv"))
-const OUTPUT_FILE = get(ENV, "PGLIB_FAILURE_OUTPUT", joinpath(@__DIR__, "pglib_case500_failure_reruns.csv"))
+const ROOT = dirname(dirname(@__DIR__))
+const CASE_FILE = joinpath(ROOT, "data", "inputs", "pglib_opf_case500_goc.m")
+const INPUT_FILE = get(ENV, "PGLIB_FAILURE_INPUT", joinpath(ROOT, "results", "benchmark", "pglib_opf_case500_n1_results.csv"))
+const OUTPUT_FILE = get(ENV, "PGLIB_FAILURE_OUTPUT", joinpath(ROOT, "results", "failure-diagnostics", "pglib_case500_failure_reruns.csv"))
 const LONG_LIMIT = parse(Float64, get(ENV, "PGLIB_FAILURE_LONG_LIMIT", "300"))
 const RELAX_LIMIT = parse(Float64, get(ENV, "PGLIB_FAILURE_RELAX_LIMIT", "45"))
 const IPOPT_PRINT_LEVEL = parse(Int, get(ENV, "PGLIB_FAILURE_IPOPT_PRINT_LEVEL", "0"))

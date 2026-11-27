@@ -2,14 +2,14 @@
 Separate generator P and Q bounds for the 86 cases previously solved only after
 joint generator-bound relaxation. Four independent OPFs per case: P-only/Q-only,
 each with original operating limits and with thermal/voltage limits relaxed.
-Run: julia --project=julia separate_pq_limits.jl
+Run: julia --project=scripts/julia scripts/julia/separate_pq_limits.jl
 PGLIB_SPLIT_LIMIT controls the per-solve CPU cap (default 45 seconds).
 Outputs are resumable CSVs plus parsed PowerModels network JSON for the audit.
 =#
 using PowerModels, Ipopt, JuMP, JSON
 
-const ROOT = @__DIR__
-const OUT = joinpath(ROOT, "pq_gridsfm_audit_20261010")
+const ROOT = dirname(dirname(@__DIR__))
+const OUT = joinpath(ROOT, "results", "physics-audit")
 mkpath(OUT)
 const LIMIT = parse(Float64, get(ENV, "PGLIB_SPLIT_LIMIT", "45"))
 
@@ -37,11 +37,11 @@ function readrows(path)
     [Dict(zip(header,csvparse(line))) for line in lines[2:end] if !isempty(line)]
 end
 esc(x)="\""*replace(string(x),'"'=>"\"\"")*"\""
-network=PowerModels.parse_file(joinpath(ROOT,"data/pglib_opf_case500_goc.m"))
+network=PowerModels.parse_file(joinpath(ROOT,"data", "inputs", "pglib_opf_case500_goc.m"))
 open(joinpath(OUT,"powermodels_network.json"),"w") do io
     JSON.print(io,network)
 end
-ids=sort([r["outage_id"] for r in readrows(joinpath(ROOT,"pglib_case500_gen_relax_reruns_20261008.csv"))
+ids=sort([r["outage_id"] for r in readrows(joinpath(ROOT, "results", "failure-diagnostics", "pglib_case500_gen_relax_reruns_20261008.csv"))
     if lowercase(r["relaxed_generator_feasible"])=="true"];by=x->parse(Int,x))
 path=joinpath(OUT,"generator_pq_split.csv")
 header=["outage_id","scenario","relax_p","relax_q","relax_thermal_voltage","cpu_limit_seconds",

@@ -2,7 +2,7 @@
 """Analyze GridSFM vs. PowerModels benchmark results.
 
 Usage:
-    python analyze_gridsfm_benchmarks.py <comparison.csv> [--outdir gridsfm_benchmark_plots]
+    python scripts/python/analyze_gridsfm_benchmarks.py <comparison.csv> [--outdir rerun/benchmark]
 
 Input:
     comparison.csv: CSV produced by the GridSFM/PowerModels comparison pipeline.
@@ -41,15 +41,17 @@ def normalize_bool(s):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("csv", help="PowerModels vs GridSFM comparison CSV")
-    parser.add_argument("--outdir", default="gridsfm_benchmark_plots")
+    parser.add_argument("--outdir", default="rerun/benchmark")
     parser.add_argument("--pm-results", default=None,
                         help="PowerModels main CSV used to add runtimes and solver termination details")
     args = parser.parse_args()
 
     df = pd.read_csv(args.csv)
     pm_results_path = args.pm_results
-    if pm_results_path is None and Path("pglib_opf_case500_n1_results.csv").exists():
-        pm_results_path = "pglib_opf_case500_n1_results.csv"
+    if pm_results_path is None:
+        reference_filename = "pglib_opf_case500_n1_results.csv"
+        candidates = (Path(args.csv).with_name(reference_filename), Path(reference_filename))
+        pm_results_path = next((path for path in candidates if path.exists()), None)
     if pm_results_path:
         pm_ref = pd.read_csv(pm_results_path)
         join_cols = ["outage_type", "outage_id"]

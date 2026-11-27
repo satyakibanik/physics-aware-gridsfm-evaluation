@@ -13,11 +13,11 @@ import re
 import pandas as pd
 
 
-ROOT = Path(__file__).resolve().parent
-BASELINE = ROOT / "pglib_opf_case500_n1_results.csv"
-RERUNS = ROOT / "pglib_case500_failure_reruns_20261008.csv"
-GEN_RERUNS = ROOT / "pglib_case500_gen_relax_reruns_20261008.csv"
-RESULT_CSV = ROOT / "pglib_case500_failure_diagnostics_20261008.csv"
+ROOT = Path(__file__).resolve().parents[2]
+BASELINE = ROOT / "results/benchmark/pglib_opf_case500_n1_results.csv"
+RERUNS = ROOT / "results/failure-diagnostics/pglib_case500_failure_reruns_20261008.csv"
+GEN_RERUNS = ROOT / "results/failure-diagnostics/pglib_case500_gen_relax_reruns_20261008.csv"
+RESULT_CSV = ROOT / "results/failure-diagnostics/pglib_case500_failure_diagnostics_20261008.csv"
 
 
 def read_julia_csv(path):
@@ -105,7 +105,7 @@ def main():
     # header. Preserve that original field and correct the exported interpretation.
     merged["source_island_load_reported_pu"] = merged["load_mw_without_generation"]
     merged["load_mw_without_generation"] *= 100.0
-    network_path = ROOT / "pq_gridsfm_audit_20261010" / "powermodels_network.json"
+    network_path = ROOT / "results/physics-audit" / "powermodels_network.json"
     if network_path.exists():
         import json
         from audit_gridsfm_case500 import topology

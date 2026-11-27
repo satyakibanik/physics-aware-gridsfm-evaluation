@@ -2,14 +2,14 @@
 Run N-1 AC power-flow and AC-OPF evaluations for the PGLib case500 benchmark.
 
 Usage:
-    julia --project=power_grid/US/topology_solver_pipeline run_pglib_case500_n1.jl
+    julia --project=scripts/julia scripts/julia/run_pglib_case500_n1.jl
 
 Prerequisites:
     Run from the repository root with Julia available on PATH. The project
     environment above provides PowerModels and Ipopt.
 
 Environment variables:
-    PGLIB_N1_LOG: Output CSV path (default: pglib_opf_case500_n1_results_2.csv in the script directory)
+    PGLIB_N1_LOG: Output CSV path (default: results/benchmark/pglib_opf_case500_n1_results.csv)
     PGLIB_OPF_MAX_CPU_SECONDS: Per-solve CPU time limit in seconds (default: 60)
     PGLIB_N1_MAX_OUTAGES: Maximum number of outages to evaluate (default: 0 meaning all)
     PGLIB_N1_MAX_BRANCHES: Legacy alias for PGLIB_N1_MAX_OUTAGES
@@ -19,7 +19,7 @@ Environment variables:
     PGLIB_N1_BRANCH_LOG: AC-OPF branch results CSV path (default: powermodels_n1_branch_results.csv)
 
 Input:
-    Reads the case500 benchmark model from data/pglib_opf_case500_goc.m.
+    Reads the case500 benchmark model from data/inputs/pglib_opf_case500_goc.m.
 
 Outputs:
     Writes a CSV with one row per outage, including outage metadata, PF
@@ -32,11 +32,14 @@ Outputs:
 using Ipopt
 using PowerModels
 
-case_file = joinpath(@__DIR__, "data", "pglib_opf_case500_goc.m")
-output_path = get(ENV, "PGLIB_N1_LOG", joinpath(@__DIR__, "pglib_opf_case500_n1_results.csv"))
-bus_output_path = get(ENV, "PGLIB_N1_BUS_LOG", joinpath(@__DIR__, "powermodels_n1_bus_results.csv"))
-generator_output_path = get(ENV, "PGLIB_N1_GENERATOR_LOG", joinpath(@__DIR__, "powermodels_n1_generator_results.csv"))
-branch_output_path = get(ENV, "PGLIB_N1_BRANCH_LOG", joinpath(@__DIR__, "powermodels_n1_branch_results.csv"))
+const ROOT = dirname(dirname(@__DIR__))
+const BENCHMARK_DIR = joinpath(ROOT, "results", "benchmark")
+
+case_file = joinpath(ROOT, "data", "inputs", "pglib_opf_case500_goc.m")
+output_path = get(ENV, "PGLIB_N1_LOG", joinpath(BENCHMARK_DIR, "pglib_opf_case500_n1_results.csv"))
+bus_output_path = get(ENV, "PGLIB_N1_BUS_LOG", joinpath(BENCHMARK_DIR, "powermodels_n1_bus_results.csv"))
+generator_output_path = get(ENV, "PGLIB_N1_GENERATOR_LOG", joinpath(BENCHMARK_DIR, "powermodels_n1_generator_results.csv"))
+branch_output_path = get(ENV, "PGLIB_N1_BRANCH_LOG", joinpath(BENCHMARK_DIR, "powermodels_n1_branch_results.csv"))
 max_cpu_seconds = parse(Float64, get(ENV, "PGLIB_OPF_MAX_CPU_SECONDS", "60"))
 max_cpu_seconds > 0 || error("PGLIB_OPF_MAX_CPU_SECONDS must be positive")
 max_outages = parse(Int, get(ENV, "PGLIB_N1_MAX_OUTAGES", get(ENV, "PGLIB_N1_MAX_BRANCHES", "0")))

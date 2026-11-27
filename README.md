@@ -14,33 +14,35 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 export MPLCONFIGDIR="$PWD/.mplconfig"
 
-python generate_paper_figures.py
-python analyze_gridsfm_benchmarks.py case500_n1_powermodels_vs_gridsfm_20261006_physics.csv \
-  --pm-results pglib_opf_case500_n1_results.csv --outdir rerun/benchmark
-python summarize_pglib_case500_failure_diagnostics.py
-python audit_gridsfm_case500.py --refresh-report
+python scripts/python/generate_paper_figures.py
+python scripts/python/analyze_gridsfm_benchmarks.py results/benchmark/case500_n1_powermodels_vs_gridsfm_20261006_physics.csv \
+  --pm-results results/benchmark/pglib_opf_case500_n1_results.csv --outdir rerun/benchmark
+python scripts/python/summarize_pglib_case500_failure_diagnostics.py
+python scripts/python/audit_gridsfm_case500.py --refresh-report
 ```
 
 The figure script writes the five manuscript figures to [figures/](figures/). The benchmark analyzer writes its own diagnostic plots and tables to `rerun/benchmark/`. The last two commands regenerate the failure diagnostics CSV and the audit report and cohort tables in place, using saved component-aligned angle metrics. Run those commands in a separate checkout to preserve the original snapshot. The archived wall-clock times are measurements from the study run.
 
-| Files | Contents |
+| Folder | Contents |
 | --- | --- |
-| [summary-benchmarks.md](summary-benchmarks.md) | Benchmark methods, metrics, and findings |
-| [gridsfm_physics_diagnostics_20261006/](gridsfm_physics_diagnostics_20261006/) | Saved classifier, calibration, runtime, and outage summaries |
-| [pq_gridsfm_audit_20261010/](pq_gridsfm_audit_20261010/) | Case-level AC audit, solver diagnostics, and report |
-| [data/](data/) and [inputData/](inputData/) | PGLib case500 MATPOWER input and the corresponding GridSFM graph with outage ID mappings |
+| [scripts/](scripts/) | Python analysis, plotting, and site export scripts, plus Julia solvers and their environment |
+| [data/inputs/](data/inputs/) | PGLib case500 MATPOWER case and the matching GridSFM graph |
+| [results/](results/) | Archived comparisons, benchmark summaries, failure diagnostics, and the physics audit |
+| [figures/](figures/) | Five manuscript figures |
+| [guides/](guides/) | Benchmark rerun instructions and the study summary |
+| [model/](model/) | GridSFM source code used for inference |
 | [docs/](docs/) | Static companion site and downloadable results |
 
 ## Recompute the solver and inference results
 
-See [BENCHMARK.md](BENCHMARK.md) for the end-to-end run. The archived data covers all 899 outages. A full rerun generates detailed solver and comparison sidecars locally, and the outcomes and timings can vary with the solver version and platform.
+See [benchmark rerun guide](guides/BENCHMARK.md) for the end-to-end run. The archived data covers all 899 outages. A full rerun generates detailed solver and comparison sidecars locally, and the outcomes and timings can vary with the solver version and platform.
 
 The repository contains GridSFM source code under `model/`. For fresh inference, obtain the [GridSFM-Open v1.1 checkpoint](https://huggingface.co/microsoft/GridSFM_Open/blob/main/gridsfm_open_v1.1.pt) separately. No model weights are bundled.
 
 ## Serve or rebuild the companion site
 
 ```sh
-python export_site_data.py
+python scripts/python/export_site_data.py
 cp figures/classification_calibration.png docs/paper/fig/
 python -m http.server 8799 --bind 127.0.0.1 --directory docs
 ```
@@ -49,4 +51,4 @@ Open [the local site](http://127.0.0.1:8799/). For GitHub Pages, publish from th
 
 ## Licenses
 
-See [LICENSE](LICENSE) for the MIT notice carried forward from the source checkout. The [PGLib case](data/pglib_opf_case500_goc.m) carries its original CC BY 4.0 notice. The bundled IBM Plex Mono fonts use the [SIL Open Font License](docs/fonts/OFL.txt).
+See [LICENSE](LICENSE) for the MIT notice carried forward from the source checkout. The [PGLib case](data/inputs/pglib_opf_case500_goc.m) carries its original CC BY 4.0 notice. The bundled IBM Plex Mono fonts use the [SIL Open Font License](docs/fonts/OFL.txt).

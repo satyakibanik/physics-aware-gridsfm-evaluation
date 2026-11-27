@@ -27,4 +27,4 @@ Residuals aggregate GridSFM's AC branch flows at each bus, then compare them aga
 
 ## Files
 
-`case500_n1_powermodels_vs_gridsfm_20261006_physics.csv` contains per-contingency outputs. The sibling `_bus.csv`, `_generator.csv`, and `_branch.csv` files contain detailed comparisons. The CSVs in this directory summarize feasibility, physics, runtime, outage type, solver status, false-feasible cases, calibration, and threshold behavior; Run the benchmark analyzer to generate PNGs for classification, calibration, and balance and threshold diagnostics.
+[`case500_n1_powermodels_vs_gridsfm_20261006_physics.csv`](../case500_n1_powermodels_vs_gridsfm_20261006_physics.csv) contains per-contingency outputs. The benchmark rerun generates `_bus.csv`, `_generator.csv`, and `_branch.csv` sidecars with detailed comparisons. The CSVs in this directory summarize feasibility, physics, runtime, outage type, solver status, false-feasible cases, calibration, and threshold behavior. Run the benchmark analyzer to generate PNGs for classification, calibration, and balance and threshold diagnostics.

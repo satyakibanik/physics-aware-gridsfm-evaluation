@@ -1,5 +1,5 @@
 """Generate paper figures from saved case500 benchmark and independent audit CSVs.
-Run with: python generate_paper_figures.py
+Run with: python scripts/python/generate_paper_figures.py
 """
 from pathlib import Path
 import matplotlib
@@ -8,11 +8,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 FIG = ROOT / 'figures'
 FIG.mkdir(exist_ok=True)
-AUDIT = ROOT / 'pq_gridsfm_audit_20261010'
-DIAG = ROOT / 'gridsfm_physics_diagnostics_20261006'
+AUDIT = ROOT / 'results/physics-audit'
+DIAG = ROOT / 'results/benchmark/summary'
 plt.rcParams.update({'font.size': 9, 'axes.spines.top': False, 'axes.spines.right': False})
 def save(fig, name):
     fig.tight_layout()

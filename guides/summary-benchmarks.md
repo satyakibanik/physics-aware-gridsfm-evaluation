@@ -4,7 +4,7 @@ Updated: 2026-10-10
 
 ## Follow-up: separate P/Q limits and audit predicted operating points
 
-The [2026-10-10 report](pq_gridsfm_audit_20261010/report.md) adds 344 controlled P-only/Q-only OPFs, strict follow-ups for two special cases, and an independent physics audit of all 899 GridSFM predictions and all 785 feasible PowerModels references. Per-case results are in [114 PowerModels failures](pq_gridsfm_audit_20261010/pm_failed_gridsfm_caveats.csv) and [780 jointly classified feasible cases](pq_gridsfm_audit_20261010/joint_feasible_case_differences.csv).
+The [2026-10-10 report](../results/physics-audit/report.md) adds 344 controlled P-only/Q-only OPFs, strict follow-ups for two special cases, and an independent physics audit of all 899 GridSFM predictions and all 785 feasible PowerModels references. Per-case results are in [114 PowerModels failures](../results/physics-audit/pm_failed_gridsfm_caveats.csv) and [780 jointly classified feasible cases](../results/physics-audit/joint_feasible_case_differences.csv).
 
 Of the 86 cases previously solved after joint generator-bound relaxation, **85 solve with only generator P bounds widened while retaining original thermal and voltage limits**. The remaining case, outage 432, requires both P and Q capability relaxation: its island at bus 330 demands 28.607 MW and 6.953 MVAr, but its generators have total Pmax=4 MW and Qmax=1.864 MVAr. Q-only relaxation resolves none of the 86. Outage 424 initially returned nearly feasible; a strict follow-up returned FEASIBLE_POINT with maximum modified-model constraint violation 4.1e-11. The strict combined-P/Q follow-up for 432 had maximum violation 1.1e-11. Relaxed OPFs remain diagnostic interventions; they do not satisfy the original generator limits.
 
@@ -34,7 +34,7 @@ Remaining work: investigate outage 261, test AC feasibility repair of GridSFM pr
 
 The case500 N-1 run compares GridSFM predictions with PowerModels AC-OPF for 899 contingencies: 728 branch outages and 171 generator outages. PowerModels is the solver-based reference in this analysis, not absolute physical ground truth.
 
-The original comparison outputs are `case500_n1_powermodels_vs_gridsfm_20261006.csv` and its `_bus.csv`, `_generator.csv`, and `_branch.csv` detail files. A second, identical inference pass added physics, constraint-magnitude, and runtime diagnostics in `case500_n1_powermodels_vs_gridsfm_20261006_physics.csv` and sibling detail files. The original scalar predictions and regression metrics match between the two runs. The analyzer outputs are in [gridsfm_physics_diagnostics_20261006](gridsfm_physics_diagnostics_20261006/README.md).
+The original comparison outputs are `case500_n1_powermodels_vs_gridsfm_20261006.csv` and its `_bus.csv`, `_generator.csv`, and `_branch.csv` detail files. A second, identical inference pass added physics, constraint-magnitude, and runtime diagnostics in [`case500_n1_powermodels_vs_gridsfm_20261006_physics.csv`](../results/benchmark/case500_n1_powermodels_vs_gridsfm_20261006_physics.csv) and sibling detail files. The original scalar predictions and regression metrics match between the two runs. The analyzer outputs are in [the benchmark summary](../results/benchmark/summary/README.md).
 
 ## Results
 
@@ -113,7 +113,7 @@ Median per-case speedup was 3.75x. The ratio of total runtimes was 5.12x; a smal
 
 ## Further investigation
 
-1. Review the 112 false-feasible branch outages in [gridsfm_false_feasible_cases.csv](gridsfm_physics_diagnostics_20261006/gridsfm_false_feasible_cases.csv), ranked by P/Q residual and overload magnitude. Compare them with matched feasible branch outages.
+1. Review the 112 false-feasible branch outages in [gridsfm_false_feasible_cases.csv](../results/benchmark/summary/gridsfm_false_feasible_cases.csv), ranked by P/Q residual and overload magnitude. Compare them with matched feasible branch outages.
 2. Continue investigating restoration-failure outage 261. The four timeouts and restoration-failure outage 521 are independently explained by island minimum-generation conflicts in the October 10 audit.
 3. Save the feasibility logit and component-level physics-stress inputs from inference. Check whether high residual/overload signals are reaching the feasibility head and whether the head saturates near one despite them.
 4. Inspect label construction, training distribution, and out-of-distribution indicators for branch outages, since all reference-infeasible cases are branch outages while all generator outages are reference-feasible.
@@ -122,4 +122,4 @@ Median per-case speedup was 3.75x. The ratio of total runtimes was 5.12x; a smal
 
 ## Reproduction
 
-The diagnostic runner is [run_gridsfm_n1_compare.py](run_gridsfm_n1_compare.py); the analysis and generated tables/plots are produced by [analyze_gridsfm_benchmarks.py](analyze_gridsfm_benchmarks.py). The analyzer output folder contains feasibility-by-outage-type and solver-status summaries, runtime summaries, calibration and threshold tables, the false-feasible case list, and figures.
+The diagnostic runner is [run_gridsfm_n1_compare.py](../scripts/python/run_gridsfm_n1_compare.py); the analysis and generated tables/plots are produced by [analyze_gridsfm_benchmarks.py](../scripts/python/analyze_gridsfm_benchmarks.py). The analyzer output folder contains feasibility-by-outage-type and solver-status summaries, runtime summaries, calibration and threshold tables, the false-feasible case list, and figures.
