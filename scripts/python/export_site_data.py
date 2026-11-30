@@ -1,7 +1,9 @@
 """Export the dashboard data from the saved case500 analysis."""
 import argparse
+from collections import defaultdict
 import csv
 import json
+from math import degrees
 from pathlib import Path
 import re
 
@@ -24,6 +26,74 @@ FIELDS = {
     "diagnosis_explanation": ("diagnosisDetail", str),
 }
 
+def audit_count(value):
+    # The optional PowerModels columns store counts such as 0.0.
+    return int(value.removesuffix(".0"))
+
+
+AUDIT_FIELDS = {
+    "p_imbalanced_bus_count": ("pBusCount", audit_count),
+    "q_imbalanced_bus_count": ("qBusCount", audit_count),
+    "generator_p_violation_count": ("generatorPCount", audit_count),
+    "generator_q_violation_count": ("generatorQCount", audit_count),
+    "generator_p_max_excess_mw": ("generatorPExcess", float),
+    "generator_q_max_excess_mvar": ("generatorQExcess", float),
+    "voltage_violation_count": ("voltageCount", audit_count),
+    "angle_violation_count": ("angleCount", audit_count),
+    "independent_ac_flow_discrepancy_max_mw_mvar": ("flowDiscrepancy", float),
+}
+
+REFERENCE_FIELDS = {
+    "p_balance_max_mw": ("maxP", float),
+    "q_balance_max_mvar": ("maxQ", float),
+    "thermal_violation_count": ("overloads", audit_count),
+}
+
+
+def audit_fields(row, prefix, fields):
+    values = {}
+    for field, (name, convert) in fields.items():
+        value = row[f"audit_{prefix}_{field}"]
+        values[name] = convert(value) if value else None
+    return values
+
+
+def export_audit_details(audit, rows):
+    base_mva = json.loads((audit / "powermodels_network.json").read_text())["baseMVA"]
+    # The audit logs equipment excesses only when they exceed its bound tolerance.
+    families = {"thermal": ("thermalExcess", base_mva), "voltage": ("voltageExcess", 1),
+                "angle": ("angleExcess", degrees(1))}
+    maxima = defaultdict(dict)
+    with (audit / "violation_details.csv").open(newline="") as file:
+        for row in csv.DictReader(file):
+            if row["family"] not in families:
+                continue
+            case = maxima[row["method"], row["outage_type"], row["outage_id"]]
+            name, factor = families[row["family"]]
+            case[name] = max(case.get(name, 0), float(row["excess"]) * factor)
+
+    def summarize(row, method, prefix):
+        case_maxima = maxima.get((method, row["outage_type"], row["outage_id"]), {})
+        summary = audit_fields(row, prefix, AUDIT_FIELDS)
+        for family, count_field in [("thermal", "thermal_violation_count"),
+                                    ("voltage", "voltage_violation_count"),
+                                    ("angle", "angle_violation_count")]:
+            name, _ = families[family]
+            violations = row[f"audit_{prefix}_{count_field}"]
+            if violations and (audit_count(violations) > 0) != (name in case_maxima):
+                raise ValueError(f"Inconsistent {method} {family} details for {row['outage_type']} {row['outage_id']}")
+            summary[name] = case_maxima.get(name, 0) if violations else None
+        return summary
+
+    for row in rows:
+        details = {"audit": summarize(row, "GridSFM", "gridsfm")}
+        if row["pm_feasible"] == "True":
+            details["referenceAudit"] = {
+                **audit_fields(row, "pm", REFERENCE_FIELDS),
+                "audit": summarize(row, "PowerModels", "pm"),
+            }
+        yield details
+
 
 def export(source, destination):
     audit = source / "results/physics-audit"
@@ -36,10 +106,10 @@ def export(source, destination):
 
     cases = [
         {
-            name: convert(row[field]) if row[field] else None
-            for field, (name, convert) in FIELDS.items()
+            **{name: convert(row[field]) if row[field] else None for field, (name, convert) in FIELDS.items()},
+            **detail,
         }
-        for row in rows
+        for row, detail in zip(rows, export_audit_details(audit, rows), strict=True)
     ]
     with (destination / "cases.json").open("w") as file:
         json.dump(cases, file, separators=(",", ":"), allow_nan=False)
