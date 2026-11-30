@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="An interactive companion to Satyaki Banik’s study of GridSFM-Open on 899 N−1 AC optimal power flow contingencies.">
   <title>Can a Neural Surrogate Screen Grid Outages? | Satyaki Banik</title>
-  <link rel="stylesheet" href="style.css?v=research-abstract">
-  <script src="dashboard.js?v=diagnosis-links" defer></script>
+  <link rel="stylesheet" href="style.css?v=case-audit">
+  <script src="dashboard.js?v=case-audit" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#article">Skip to the article</a>
@@ -223,6 +223,25 @@
           </article>
           <p class="figure-caption">The first row covers 780 outages with an accepted PowerModels solution and a GridSFM feasibility score of 0.50 or higher. It is a comparison of labels. The values are average absolute power-balance mismatches across buses and outages, where zero is ideal. For example, reactive mismatch averaged 28.86 MVAr in the reference-failure group, more than twice the 13.35 MVAr in the first group.</p>
           <p class="figure-caption">Every case in the two cohorts shown exceeded the largest tested balance tolerance of 10 MW and 10 MVAr. Thermal violations appeared in 772 of the 780 jointly feasible predictions and 110 of the 114 reference failures.</p>
+          <article id="audit-prediction" class="panel chart-panel" aria-labelledby="audit-prediction-title">
+            <div class="card-head"><h3 id="audit-prediction-title">AC checks by prediction</h3></div>
+            <fieldset class="audit-controls" id="audit-controls" disabled>
+              <legend class="visually-hidden">Choose a GridSFM prediction</legend>
+              <label class="field">Outage type
+                <span class="select-wrap"><select id="audit-type">
+                  <option value="branch">Branch</option><option value="generator">Generator</option>
+                </select></span>
+              </label>
+              <label class="field">Outage ID
+                <span class="select-wrap"><select id="audit-outage"></select></span>
+              </label>
+            </fieldset>
+            <p id="audit-case-status" class="audit-case-status" aria-live="polite">Loading audit results…</p>
+            <p id="audit-scale-label" class="audit-scale-label" hidden>Maximum error ÷ audit tolerance (log scale)</p>
+            <div id="audit-scale" class="audit-scale" aria-hidden="true"></div>
+            <ul id="audit-checks" class="audit-checks" role="list"></ul>
+            <p class="chart-note">Bars show failed checks. Each starts at the audit tolerance (1×), so each step to the right is a tenfold increase. Equipment counts show how many components exceeded their own limits by more than the audit tolerance. The archive records thermal, voltage, and angle excesses only when those checks fail.</p>
+          </article>
         </section>
 
         <section id="islanding" class="article-section" aria-labelledby="islanding-title">
@@ -465,6 +484,7 @@
     </div>
     <dl id="case-details" class="case-details"></dl>
     <p id="case-diagnosis" class="chart-note"></p>
+    <p class="chart-note"><a id="case-audit-link" class="text-link" href="#audit-prediction">View this prediction’s AC checks</a></p>
   </dialog>
 </body>
 </html>

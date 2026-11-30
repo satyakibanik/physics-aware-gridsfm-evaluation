@@ -1,7 +1,9 @@
 """Export the dashboard data from the saved case500 analysis."""
 import argparse
+from collections import defaultdict
 import csv
 import json
+from math import degrees
 from pathlib import Path
 import re
 
@@ -24,6 +26,49 @@ FIELDS = {
     "diagnosis_explanation": ("diagnosisDetail", str),
 }
 
+AUDIT_FIELDS = {
+    "p_imbalanced_bus_count": ("pBusCount", int),
+    "q_imbalanced_bus_count": ("qBusCount", int),
+    "generator_p_violation_count": ("generatorPCount", int),
+    "generator_q_violation_count": ("generatorQCount", int),
+    "generator_p_max_excess_mw": ("generatorPExcess", float),
+    "generator_q_max_excess_mvar": ("generatorQExcess", float),
+    "voltage_violation_count": ("voltageCount", int),
+    "angle_violation_count": ("angleCount", int),
+    "independent_ac_flow_discrepancy_max_mw_mvar": ("flowDiscrepancy", float),
+}
+
+
+def export_audit_details(audit, rows):
+    base_mva = json.loads((audit / "powermodels_network.json").read_text())["baseMVA"]
+    # The audit logs equipment excesses only when they exceed its bound tolerance.
+    families = {"thermal": ("thermalExcess", base_mva), "voltage": ("voltageExcess", 1),
+                "angle": ("angleExcess", degrees(1))}
+    maxima = defaultdict(dict)
+    with (audit / "violation_details.csv").open(newline="") as file:
+        for row in csv.DictReader(file):
+            if row["method"] != "GridSFM" or row["family"] not in families:
+                continue
+            case = maxima[row["outage_type"], row["outage_id"]]
+            name, factor = families[row["family"]]
+            case[name] = max(case.get(name, 0), float(row["excess"]) * factor)
+
+    for row in rows:
+        case_maxima = maxima.get((row["outage_type"], row["outage_id"]), {})
+        summary = {}
+        for field, (name, convert) in AUDIT_FIELDS.items():
+            value = row[f"audit_gridsfm_{field}"]
+            summary[name] = convert(value) if value else None
+        for family, count_field in [("thermal", "thermal_violation_count"),
+                                    ("voltage", "voltage_violation_count"),
+                                    ("angle", "angle_violation_count")]:
+            name, _ = families[family]
+            violations = row[f"audit_gridsfm_{count_field}"]
+            if violations and (int(violations) > 0) != (name in case_maxima):
+                raise ValueError(f"Missing or inconsistent {family} details for {row['outage_type']} {row['outage_id']}")
+            summary[name] = case_maxima.get(name, 0) if violations else None
+        yield summary
+
 
 def export(source, destination):
     audit = source / "results/physics-audit"
@@ -36,10 +81,10 @@ def export(source, destination):
 
     cases = [
         {
-            name: convert(row[field]) if row[field] else None
-            for field, (name, convert) in FIELDS.items()
+            **{name: convert(row[field]) if row[field] else None for field, (name, convert) in FIELDS.items()},
+            "audit": detail,
         }
-        for row in rows
+        for row, detail in zip(rows, export_audit_details(audit, rows), strict=True)
     ]
     with (destination / "cases.json").open("w") as file:
         json.dump(cases, file, separators=(",", ":"), allow_nan=False)

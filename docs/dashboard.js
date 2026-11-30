@@ -281,6 +281,96 @@ function caseName(record) {
   return `${type} ${record.id}`;
 }
 
+const caseKey = (record) => `${record.type}-${record.id}`;
+const auditMagnitude = new Intl.NumberFormat("en-US", {maximumSignificantDigits: 5});
+const auditTick = new Intl.NumberFormat("en-US", {notation: "compact"});
+
+function auditChecks(record) {
+  const audit = record.audit ?? {};
+  // Case500 uses a 100 MVA base. Audit thresholds are in audit_gridsfm_case500.py.
+  return [
+    {label: "Nodal active power (P)", quantity: "residual", value: record.maxP, tolerance: 0.01, unit: "MW", affected: audit.pBusCount, component: "bus", plural: "buses"},
+    {label: "Nodal reactive power (Q)", quantity: "residual", value: record.maxQ, tolerance: 0.01, unit: "MVAr", affected: audit.qBusCount, component: "bus", plural: "buses"},
+    {label: "Branch thermal rating", quantity: "overload", value: audit.thermalExcess, tolerance: 0.001, unit: "MVA", affected: record.overloads, component: "branch", plural: "branches", loggedExcess: true},
+    {label: "Generator active power (P)", quantity: "bound excess", value: audit.generatorPExcess, tolerance: 0.001, unit: "MW", affected: audit.generatorPCount, component: "generator", plural: "generators"},
+    {label: "Generator reactive power (Q)", quantity: "bound excess", value: audit.generatorQExcess, tolerance: 0.001, unit: "MVAr", affected: audit.generatorQCount, component: "generator", plural: "generators"},
+    {label: "Bus voltage magnitude", quantity: "bound excess", value: audit.voltageExcess, tolerance: 1e-5, unit: "p.u.", affected: audit.voltageCount, component: "bus", plural: "buses", loggedExcess: true},
+    {label: "Branch angle difference", quantity: "bound excess", value: audit.angleExcess, tolerance: 1e-5 * 180 / Math.PI, unit: "°", affected: audit.angleCount, component: "branch", plural: "branches", loggedExcess: true},
+    {label: "Independent AC flow consistency", quantity: "discrepancy", value: audit.flowDiscrepancy, tolerance: 0.1, unit: "MW or MVAr"},
+  ];
+}
+
+function renderAuditCheck(check, decades) {
+  const {label, quantity, value, tolerance, unit, affected, component, plural, loggedExcess} = check;
+  const failed = value > tolerance;
+  const item = document.createElement("li");
+  const heading = document.createElement("div");
+  const name = document.createElement("strong");
+  const status = statusTag(value == null ? "Unavailable" : failed ? "Fail" : "Pass", failed ? "warn" : value == null ? "" : "good");
+  const details = document.createElement("p");
+  const track = document.createElement("div");
+  const bar = document.createElement("span");
+
+  name.textContent = label;
+  heading.className = "audit-check-heading";
+  heading.append(name, status);
+  details.className = "audit-check-details";
+  const maximum = loggedExcess && value === 0 ? "No excess above tolerance" : `Max ${quantity} ${auditMagnitude.format(value)} ${unit}`;
+  const limit = `Tolerance ${auditMagnitude.format(tolerance)} ${unit}`;
+  const components = affected == null ? "" : ` · ${count.format(affected)} ${affected === 1 ? component : plural} over tolerance`;
+  details.textContent = value == null ? "Measurement unavailable" : `${maximum} · ${limit}${components}`;
+  track.className = "audit-track";
+  track.setAttribute("aria-hidden", "true");
+  if (failed) {
+    bar.style.width = `${100 * Math.log10(value / tolerance) / decades}%`;
+    track.append(bar);
+  }
+  item.append(heading, details, track);
+  return item;
+}
+
+function setupAuditChart(cases, linkedCase) {
+  const type = byId("audit-type");
+  const outage = byId("audit-outage");
+  const scale = byId("audit-scale");
+  const highestRatio = Math.max(...cases.flatMap((record) => auditChecks(record).map(({value, tolerance}) => (value ?? 0) / tolerance)));
+  const decades = Math.max(1, Math.ceil(Math.log10(highestRatio)));
+  for (let decade = 0; decade <= decades; decade += 1) {
+    const tick = document.createElement("span");
+    tick.textContent = `${auditTick.format(10 ** decade)}×`;
+    tick.style.left = `${100 * decade / decades}%`;
+    scale.append(tick);
+  }
+  byId("audit-checks").style.setProperty("--audit-step", `${100 / decades}%`);
+
+  const byType = new Map(["branch", "generator"].map((kind) => [kind, new Map(cases
+    .filter((record) => record.type === kind).toSorted((a, b) => a.id - b.id)
+    .map((record) => [String(record.id), record]))]));
+
+  function render() {
+    const record = byType.get(type.value).get(outage.value);
+    const checks = auditChecks(record);
+    const failures = checks.filter(({value, tolerance}) => value > tolerance).length;
+    const unavailable = checks.filter(({value}) => value == null).length;
+    write("audit-case-status", `${caseName(record)} · ${failures} of ${checks.length} checks failed${unavailable ? ` · ${unavailable} unavailable` : ""}`);
+    byId("audit-checks").replaceChildren(...checks.map((check) => renderAuditCheck(check, decades)));
+  }
+
+  function selectCase(record) {
+    if (record) type.value = record.type;
+    outage.replaceChildren(...Array.from(byType.get(type.value).keys(), (id) => new Option(id, id)));
+    if (record) outage.value = String(record.id);
+    render();
+  }
+
+  type.addEventListener("change", () => selectCase());
+  outage.addEventListener("change", render);
+  selectCase(linkedCase);
+  byId("audit-scale-label").hidden = false;
+  byId("audit-controls").disabled = false;
+  return selectCase;
+}
+
 function showCase(record, cutoff) {
   write("case-title", caseName(record));
   const details = [
@@ -302,6 +392,7 @@ function showCase(record, cutoff) {
     return [term, description];
   }));
   write("case-diagnosis", record.diagnosisDetail);
+  byId("case-audit-link").href = `?audit-outage=${caseKey(record)}#audit-prediction`;
   byId("case-dialog").showModal();
 }
 
@@ -387,9 +478,10 @@ function setupDashboard(cases) {
   previous.addEventListener("click", () => { page -= 1; renderExplorer(); });
   next.addEventListener("click", () => { page += 1; renderExplorer(); });
 
-  const linkedOutage = new URLSearchParams(location.search).get("outage");
-  const findOutage = (outage) => cases.find((record) => `${record.type}-${record.id}` === outage);
-  const linkedCase = linkedOutage && findOutage(linkedOutage);
+  const params = new URLSearchParams(location.search);
+  const findOutage = (outage) => cases.find((record) => caseKey(record) === outage);
+  const linkedCase = findOutage(params.get("outage"));
+  const linkedAuditCase = findOutage(params.get("audit-outage"));
   if (linkedCase) {
     search.value = String(linkedCase.id);
     type.value = linkedCase.type;
@@ -411,21 +503,35 @@ function setupDashboard(cases) {
   setupRuntimePlot(cases);
   setupScoreFigures(cases);
   setupObjectiveFigure(cases);
+  const selectAuditCase = setupAuditChart(cases, linkedAuditCase);
+  if (linkedAuditCase) {
+    // A link to the current audit URL only changes the fragment, so the page may stay loaded.
+    byId("case-audit-link").addEventListener("click", (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = new URL(event.currentTarget.href);
+      if (target.search === location.search) {
+        byId("case-dialog").close();
+        selectAuditCase(linkedAuditCase);
+        byId("audit-prediction").scrollIntoView();
+      }
+    });
+  }
   renderExplorer();
   if (linkedCase) showCase(linkedCase, Number(threshold.value));
 }
 
 async function initialize() {
   try {
-    const response = await fetch("data/cases.json");
+    const response = await fetch("data/cases.json?v=case-audit");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     setupDashboard(await response.json());
   } catch (error) {
     console.error(error);
     const banner = byId("load-error");
-    banner.textContent = "Case data did not load. Serve the dist directory over HTTP and reload.";
+    banner.textContent = "Case data did not load. Serve the docs directory over HTTP and reload.";
     banner.hidden = false;
     write("results-count", "Case data unavailable");
+    write("audit-case-status", "Audit data unavailable");
   }
 }
 
