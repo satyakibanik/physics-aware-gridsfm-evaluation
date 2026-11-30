@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="An interactive companion to Satyaki Banik’s study of GridSFM-Open on 899 N−1 AC optimal power flow contingencies.">
   <title>Can a Neural Surrogate Screen Grid Outages? | Satyaki Banik</title>
-  <link rel="stylesheet" href="style.css?v=case-audit">
-  <script src="dashboard.js?v=case-audit" defer></script>
+  <link rel="stylesheet" href="style.css?v=audit-outcomes">
+  <script src="dashboard.js?v=audit-outcomes" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#article">Skip to the article</a>
@@ -237,10 +237,46 @@
               </label>
             </fieldset>
             <p id="audit-case-status" class="audit-case-status" aria-live="polite">Loading audit results…</p>
+            <p id="audit-reference-status" class="audit-reference-status" hidden></p>
             <p id="audit-scale-label" class="audit-scale-label" hidden>Maximum error ÷ audit tolerance (log scale)</p>
-            <div id="audit-scale" class="audit-scale" aria-hidden="true"></div>
+            <div id="audit-columns" class="audit-columns"></div>
             <ul id="audit-checks" class="audit-checks" role="list"></ul>
-            <p class="chart-note">Bars show failed checks. Each starts at the audit tolerance (1×), so each step to the right is a tenfold increase. Equipment counts show how many components exceeded their own limits by more than the audit tolerance. The archive records thermal, voltage, and angle excesses only when those checks fail.</p>
+            <p class="chart-note">Bars show failed checks on the same logarithmic scale for both methods. Each starts at the audit tolerance (1×). Equipment counts show how many components exceeded their limits by more than the audit tolerance. The archive records thermal, voltage, and angle excesses only when those checks fail.</p>
+          </article>
+          <article id="audit-severity" class="panel chart-panel" aria-labelledby="severity-title">
+            <div class="card-head severity-head">
+              <h3 id="severity-title">Feasibility score vs. audit severity</h3>
+              <label class="field">Score range
+                <span class="select-wrap"><select id="severity-range" disabled>
+                  <option value="0">0–1 (all scores)</option>
+                  <option value="0.9">0.90–1.00</option>
+                  <option value="0.99">0.99–1.00</option>
+                </select></span>
+              </label>
+            </div>
+            <p class="severity-intro">Severity is the largest ratio of measured error to audit tolerance across the eight GridSFM checks. A value of 1× is the tolerance. Higher scores indicate greater predicted feasibility.</p>
+            <fieldset id="severity-outcomes" class="severity-key" disabled>
+              <legend>PowerModels outcome</legend>
+              <label><input id="severity-accepted" type="checkbox" checked><span class="severity-accepted" aria-hidden="true"></span>Accepted solution</label>
+              <label><input id="severity-failed" type="checkbox" checked><span class="severity-failed" aria-hidden="true"></span>No accepted solution</label>
+            </fieldset>
+            <p id="severity-count" class="severity-count" aria-live="polite">Loading outage scores…</p>
+            <svg id="severity-plot" viewBox="0 0 640 270" role="img" aria-labelledby="severity-svg-title severity-svg-desc" hidden>
+              <title id="severity-svg-title">GridSFM score and worst AC audit error by outage</title>
+              <desc id="severity-svg-desc">Each point is one outage. The horizontal axis shows the GridSFM feasibility score and the logarithmic vertical axis shows the largest error divided by its audit tolerance. Use the outage slider to inspect individual points.</desc>
+              <g id="severity-data"></g>
+              <circle id="severity-selection" class="severity-selection" r="6"></circle>
+            </svg>
+            <div id="severity-inspector" hidden>
+              <label class="micro" for="severity-cursor">Inspect an outage by score</label>
+              <input id="severity-cursor" class="runtime-cursor" type="range" min="1" max="1" value="1" aria-describedby="severity-note" disabled>
+              <dl class="severity-readout">
+                <div><dt>Outage and reference outcome</dt><dd id="severity-case">—</dd></div>
+                <div><dt>GridSFM score</dt><dd id="severity-score">—</dd></div>
+                <div><dt>Worst audit check</dt><dd id="severity-worst">—</dd></div>
+              </dl>
+              <p id="severity-note" class="chart-note">Hover or tap a point, or use the slider to move through outages in score order. <a id="severity-audit-link" class="text-link" href="#audit-prediction">View this outage’s AC checks</a></p>
+            </div>
           </article>
         </section>
 

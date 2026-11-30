@@ -26,17 +26,36 @@ FIELDS = {
     "diagnosis_explanation": ("diagnosisDetail", str),
 }
 
+def audit_count(value):
+    # The optional PowerModels columns store counts such as 0.0.
+    return int(value.removesuffix(".0"))
+
+
 AUDIT_FIELDS = {
-    "p_imbalanced_bus_count": ("pBusCount", int),
-    "q_imbalanced_bus_count": ("qBusCount", int),
-    "generator_p_violation_count": ("generatorPCount", int),
-    "generator_q_violation_count": ("generatorQCount", int),
+    "p_imbalanced_bus_count": ("pBusCount", audit_count),
+    "q_imbalanced_bus_count": ("qBusCount", audit_count),
+    "generator_p_violation_count": ("generatorPCount", audit_count),
+    "generator_q_violation_count": ("generatorQCount", audit_count),
     "generator_p_max_excess_mw": ("generatorPExcess", float),
     "generator_q_max_excess_mvar": ("generatorQExcess", float),
-    "voltage_violation_count": ("voltageCount", int),
-    "angle_violation_count": ("angleCount", int),
+    "voltage_violation_count": ("voltageCount", audit_count),
+    "angle_violation_count": ("angleCount", audit_count),
     "independent_ac_flow_discrepancy_max_mw_mvar": ("flowDiscrepancy", float),
 }
+
+REFERENCE_FIELDS = {
+    "p_balance_max_mw": ("maxP", float),
+    "q_balance_max_mvar": ("maxQ", float),
+    "thermal_violation_count": ("overloads", audit_count),
+}
+
+
+def audit_fields(row, prefix, fields):
+    values = {}
+    for field, (name, convert) in fields.items():
+        value = row[f"audit_{prefix}_{field}"]
+        values[name] = convert(value) if value else None
+    return values
 
 
 def export_audit_details(audit, rows):
@@ -47,27 +66,33 @@ def export_audit_details(audit, rows):
     maxima = defaultdict(dict)
     with (audit / "violation_details.csv").open(newline="") as file:
         for row in csv.DictReader(file):
-            if row["method"] != "GridSFM" or row["family"] not in families:
+            if row["family"] not in families:
                 continue
-            case = maxima[row["outage_type"], row["outage_id"]]
+            case = maxima[row["method"], row["outage_type"], row["outage_id"]]
             name, factor = families[row["family"]]
             case[name] = max(case.get(name, 0), float(row["excess"]) * factor)
 
-    for row in rows:
-        case_maxima = maxima.get((row["outage_type"], row["outage_id"]), {})
-        summary = {}
-        for field, (name, convert) in AUDIT_FIELDS.items():
-            value = row[f"audit_gridsfm_{field}"]
-            summary[name] = convert(value) if value else None
+    def summarize(row, method, prefix):
+        case_maxima = maxima.get((method, row["outage_type"], row["outage_id"]), {})
+        summary = audit_fields(row, prefix, AUDIT_FIELDS)
         for family, count_field in [("thermal", "thermal_violation_count"),
                                     ("voltage", "voltage_violation_count"),
                                     ("angle", "angle_violation_count")]:
             name, _ = families[family]
-            violations = row[f"audit_gridsfm_{count_field}"]
-            if violations and (int(violations) > 0) != (name in case_maxima):
-                raise ValueError(f"Missing or inconsistent {family} details for {row['outage_type']} {row['outage_id']}")
+            violations = row[f"audit_{prefix}_{count_field}"]
+            if violations and (audit_count(violations) > 0) != (name in case_maxima):
+                raise ValueError(f"Inconsistent {method} {family} details for {row['outage_type']} {row['outage_id']}")
             summary[name] = case_maxima.get(name, 0) if violations else None
-        yield summary
+        return summary
+
+    for row in rows:
+        details = {"audit": summarize(row, "GridSFM", "gridsfm")}
+        if row["pm_feasible"] == "True":
+            details["referenceAudit"] = {
+                **audit_fields(row, "pm", REFERENCE_FIELDS),
+                "audit": summarize(row, "PowerModels", "pm"),
+            }
+        yield details
 
 
 def export(source, destination):
@@ -82,7 +107,7 @@ def export(source, destination):
     cases = [
         {
             **{name: convert(row[field]) if row[field] else None for field, (name, convert) in FIELDS.items()},
-            "audit": detail,
+            **detail,
         }
         for row, detail in zip(rows, export_audit_details(audit, rows), strict=True)
     ]

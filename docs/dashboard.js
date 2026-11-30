@@ -165,6 +165,13 @@ function renderRuntime(cases, statistic) {
   }
 }
 
+function svg(tag, attributes, label = "") {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  element.textContent = label;
+  return element;
+}
+
 function setupRuntimePlot(cases) {
   const plot = byId("runtime-plot");
   const dataLayer = byId("runtime-plot-data");
@@ -176,13 +183,6 @@ function setupRuntimePlot(cases) {
   const series = [["pmSeconds", "runtime-pm"], ["modelSeconds", "runtime-model"]];
   const ordered = cases.toSorted((a, b) => a.type.localeCompare(b.type) || a.id - b.id);
   let visible = ordered;
-
-  function svg(tag, attributes, label = "") {
-    const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
-    element.textContent = label;
-    return element;
-  }
 
   function y(seconds) {
     const fraction = scale.value === "log" ? Math.log2(seconds / 0.25) / 8 : seconds / 64;
@@ -282,8 +282,10 @@ function caseName(record) {
 }
 
 const caseKey = (record) => `${record.type}-${record.id}`;
+const auditHref = (record) => `?audit-outage=${caseKey(record)}#audit-prediction`;
 const auditMagnitude = new Intl.NumberFormat("en-US", {maximumSignificantDigits: 5});
 const auditTick = new Intl.NumberFormat("en-US", {notation: "compact"});
+const auditRatio = ({value, tolerance}) => (value ?? 0) / tolerance;
 
 function auditChecks(record) {
   const audit = record.audit ?? {};
@@ -300,60 +302,106 @@ function auditChecks(record) {
   ];
 }
 
-function renderAuditCheck(check, decades) {
-  const {label, quantity, value, tolerance, unit, affected, component, plural, loggedExcess} = check;
-  const failed = value > tolerance;
-  const item = document.createElement("li");
-  const heading = document.createElement("div");
-  const name = document.createElement("strong");
-  const status = statusTag(value == null ? "Unavailable" : failed ? "Fail" : "Pass", failed ? "warn" : value == null ? "" : "good");
+function auditFailureSummary(checks) {
+  const failures = checks.filter((check) => auditRatio(check) > 1).length;
+  const unavailable = checks.filter(({value}) => value == null).length;
+  return `${failures} of ${checks.length} checks failed${unavailable ? ` · ${unavailable} unavailable` : ""}`;
+}
+
+function renderAuditValue(check, decades, method) {
+  const cell = document.createElement("div");
+  cell.className = "audit-value";
+  cell.setAttribute("role", "group");
+  cell.setAttribute("aria-label", method);
+  if (!check) {
+    cell.append(statusTag("Unavailable", ""));
+    return cell;
+  }
+  const {quantity, value, unit, affected, component, plural, loggedExcess} = check;
+  const ratio = auditRatio(check);
+  const failed = ratio > 1;
+  const status = value == null ? "Unavailable" : failed ? "Fail" : "Pass";
+  const tone = {Pass: "good", Fail: "warn", Unavailable: ""};
   const details = document.createElement("p");
   const track = document.createElement("div");
-  const bar = document.createElement("span");
-
-  name.textContent = label;
-  heading.className = "audit-check-heading";
-  heading.append(name, status);
   details.className = "audit-check-details";
-  const maximum = loggedExcess && value === 0 ? "No excess above tolerance" : `Max ${quantity} ${auditMagnitude.format(value)} ${unit}`;
-  const limit = `Tolerance ${auditMagnitude.format(tolerance)} ${unit}`;
+  const magnitude = value > 0 && value < 0.0001 ? value.toExponential(3) : auditMagnitude.format(value);
+  const maximum = loggedExcess && value === 0 ? "No excess above tolerance" : `Max ${quantity} ${magnitude} ${unit}`;
   const components = affected == null ? "" : ` · ${count.format(affected)} ${affected === 1 ? component : plural} over tolerance`;
-  details.textContent = value == null ? "Measurement unavailable" : `${maximum} · ${limit}${components}`;
+  details.textContent = value == null ? "Measurement unavailable" : `${maximum}${components}`;
   track.className = "audit-track";
   track.setAttribute("aria-hidden", "true");
   if (failed) {
-    bar.style.width = `${100 * Math.log10(value / tolerance) / decades}%`;
+    const bar = document.createElement("span");
+    bar.style.width = `${100 * Math.log10(ratio) / decades}%`;
     track.append(bar);
   }
-  item.append(heading, details, track);
+  cell.append(statusTag(status, tone[status]), details, track);
+  return cell;
+}
+
+function renderAuditCheck(check, reference, decades) {
+  const item = document.createElement("li");
+  const heading = document.createElement("div");
+  const name = document.createElement("strong");
+  const limit = document.createElement("span");
+  name.textContent = check.label;
+  limit.textContent = `Tolerance ${auditMagnitude.format(check.tolerance)} ${check.unit}`;
+  heading.className = "audit-check-heading";
+  heading.append(name, limit);
+
+  const columns = document.createElement("div");
+  columns.className = "audit-columns";
+  columns.append(renderAuditValue(check, decades, "GridSFM"), renderAuditValue(reference, decades, "PowerModels"));
+  item.append(heading, columns);
   return item;
 }
 
 function setupAuditChart(cases, linkedCase) {
   const type = byId("audit-type");
   const outage = byId("audit-outage");
-  const scale = byId("audit-scale");
-  const highestRatio = Math.max(...cases.flatMap((record) => auditChecks(record).map(({value, tolerance}) => (value ?? 0) / tolerance)));
+  const highestRatio = Math.max(...cases.flatMap((record) => [record, record.referenceAudit]
+    .filter(Boolean).flatMap((point) => auditChecks(point).map(auditRatio))));
   const decades = Math.max(1, Math.ceil(Math.log10(highestRatio)));
-  for (let decade = 0; decade <= decades; decade += 1) {
-    const tick = document.createElement("span");
-    tick.textContent = `${auditTick.format(10 ** decade)}×`;
-    tick.style.left = `${100 * decade / decades}%`;
-    scale.append(tick);
-  }
   byId("audit-checks").style.setProperty("--audit-step", `${100 / decades}%`);
 
   const byType = new Map(["branch", "generator"].map((kind) => [kind, new Map(cases
     .filter((record) => record.type === kind).toSorted((a, b) => a.id - b.id)
     .map((record) => [String(record.id), record]))]));
 
+  function columnHeading(method) {
+    const column = document.createElement("div");
+    const label = document.createElement("strong");
+    const scale = document.createElement("div");
+    label.textContent = method;
+    scale.className = "audit-scale";
+    scale.setAttribute("aria-hidden", "true");
+    const ticks = decades >= 6 ? [0, Math.floor(decades / 2), decades] : [0, decades];
+    for (const decade of ticks) {
+      const tick = document.createElement("span");
+      tick.textContent = `${auditTick.format(10 ** decade)}×`;
+      tick.style.left = `${100 * decade / decades}%`;
+      scale.append(tick);
+    }
+    column.append(label, scale);
+    return column;
+  }
+
   function render() {
     const record = byType.get(type.value).get(outage.value);
     const checks = auditChecks(record);
-    const failures = checks.filter(({value, tolerance}) => value > tolerance).length;
-    const unavailable = checks.filter(({value}) => value == null).length;
-    write("audit-case-status", `${caseName(record)} · ${failures} of ${checks.length} checks failed${unavailable ? ` · ${unavailable} unavailable` : ""}`);
-    byId("audit-checks").replaceChildren(...checks.map((check) => renderAuditCheck(check, decades)));
+    const reference = record.referenceAudit ? auditChecks(record.referenceAudit) : [];
+    const referenceStatus = byId("audit-reference-status");
+    write("audit-case-status", `${caseName(record)} · GridSFM ${auditFailureSummary(checks)}`);
+    if (reference.length) {
+      referenceStatus.textContent = `PowerModels ${auditFailureSummary(reference)}`;
+    } else if (record.pmFeasible) {
+      referenceStatus.textContent = "PowerModels accepted a solution. Its audit values are unavailable.";
+    } else {
+      referenceStatus.textContent = `No accepted PowerModels solution. Solver status was ${record.solverStatus}.`;
+    }
+    referenceStatus.hidden = false;
+    byId("audit-checks").replaceChildren(...checks.map((check, index) => renderAuditCheck(check, reference[index], decades)));
   }
 
   function selectCase(record) {
@@ -365,10 +413,143 @@ function setupAuditChart(cases, linkedCase) {
 
   type.addEventListener("change", () => selectCase());
   outage.addEventListener("change", render);
+  byId("audit-columns").replaceChildren(columnHeading("GridSFM prediction"), columnHeading("PowerModels reference"));
   selectCase(linkedCase);
   byId("audit-scale-label").hidden = false;
   byId("audit-controls").disabled = false;
   return selectCase;
+}
+
+function setupSeverityPlot(cases) {
+  const plot = byId("severity-plot");
+  const range = byId("severity-range");
+  const outcomes = byId("severity-outcomes");
+  const accepted = byId("severity-accepted");
+  const failed = byId("severity-failed");
+  const cursor = byId("severity-cursor");
+  const selection = byId("severity-selection");
+  const data = byId("severity-data");
+  const link = byId("severity-audit-link");
+  const points = cases.filter((record) => Number.isFinite(record.probability)).map((record) => {
+    const worst = auditChecks(record).reduce((a, b) => auditRatio(b) > auditRatio(a) ? b : a);
+    return {record, worst, ratio: auditRatio(worst)};
+  }).filter(({ratio}) => ratio > 0).toSorted((a, b) => a.record.probability - b.record.probability);
+  if (!points.length) {
+    write("severity-count", "Audit severity data unavailable");
+    return;
+  }
+
+  const frame = {left: 52, top: 26, bottom: 218};
+  let visible = [];
+  let positions = [];
+  let index = -1;
+
+  function selectPoint(next) {
+    if (index === next) return;
+    index = next;
+    const {record, worst, ratio} = visible[index];
+    const {x, y} = positions[index];
+    const score = fixed(record.probability, 6);
+    const outcome = record.pmFeasible ? "Accepted solution" : "No accepted solution";
+    const severity = `${auditMagnitude.format(ratio)}× · ${worst.label}`;
+    selection.setAttribute("cx", x);
+    selection.setAttribute("cy", y);
+    cursor.value = index + 1;
+    cursor.setAttribute("aria-valuetext", `${caseName(record)}, score ${score}, ${severity}`);
+    write("severity-case", `${caseName(record)} · ${outcome}`);
+    write("severity-score", score);
+    write("severity-worst", severity);
+    link.href = auditHref(record);
+  }
+
+  function render() {
+    const previous = visible[index];
+    const minimumScore = Number(range.value);
+    visible = points.filter(({record}) => record.probability >= minimumScore && (record.pmFeasible ? accepted.checked : failed.checked));
+    const empty = visible.length === 0;
+    write("severity-count", !accepted.checked && !failed.checked
+      ? "Select a PowerModels outcome to show outages."
+      : empty ? "No outages match the selected score range and outcomes." : `${count.format(visible.length)} of ${count.format(cases.length)} outages shown`);
+    plot.toggleAttribute("hidden", empty);
+    byId("severity-inspector").hidden = empty;
+    cursor.disabled = empty;
+    index = -1;
+    if (empty) {
+      positions = [];
+      data.replaceChildren();
+      return;
+    }
+
+    const ratios = visible.map(({ratio}) => ratio);
+    const low = Math.log10(Math.min(...ratios));
+    const high = Math.log10(Math.max(...ratios));
+    const padding = Math.max(0.04, 0.05 * (high - low));
+    const bottom = low - padding;
+    const top = high + padding;
+    const yTicks = [];
+    for (let decade = Math.floor(bottom); decade <= top; decade += 1) {
+      yTicks.push(...[1, 2, 5].map((step) => step * 10 ** decade).filter((tick) => {
+        const position = Math.log10(tick);
+        return position >= bottom && position <= top;
+      }));
+    }
+
+    const width = Math.max(250, Math.round(plot.clientWidth));
+    const right = width - 20;
+    plot.setAttribute("viewBox", `0 0 ${width} 270`);
+    const x = (score) => frame.left + (score - minimumScore) / (1 - minimumScore) * (right - frame.left);
+    const y = (ratio) => frame.bottom - (Math.log10(ratio) - bottom) / (top - bottom) * (frame.bottom - frame.top);
+    const xTicks = Array.from({length: 6}, (_, step) => minimumScore + (1 - minimumScore) * step / 5);
+    const digits = minimumScore === 0 ? 1 : minimumScore === 0.9 ? 2 : 3;
+    const horizontal = yTicks.flatMap((value) => [
+      svg("line", {x1: frame.left, x2: right, y1: y(value), y2: y(value), class: "runtime-gridline"}),
+      svg("text", {x: frame.left - 6, y: y(value) + 4, "text-anchor": "end"}, `${auditTick.format(value)}×`),
+    ]);
+    const vertical = xTicks.flatMap((value) => [
+      svg("line", {x1: x(value), x2: x(value), y1: frame.top, y2: frame.bottom, class: "runtime-gridline"}),
+      svg("text", {x: x(value), y: frame.bottom + 17, "text-anchor": "middle"}, value.toFixed(digits)),
+    ]);
+    positions = visible.map(({record, ratio}) => ({x: x(record.probability), y: y(ratio)}));
+    const dots = visible.map(({record}, offset) => svg("circle", {
+      cx: positions[offset].x, cy: positions[offset].y, r: 2.8,
+      class: record.pmFeasible ? "severity-accepted" : "severity-failed",
+    }));
+    data.replaceChildren(
+      ...horizontal, ...vertical,
+      svg("path", {d: `M${frame.left},${frame.top}V${frame.bottom}H${right}`, class: "runtime-axes"}),
+      svg("text", {x: frame.left, y: 14}, "Worst error ÷ tolerance (log scale)"),
+      svg("text", {x: (frame.left + right) / 2, y: 257, "text-anchor": "middle"}, "GridSFM feasibility score"),
+      ...dots,
+    );
+    cursor.max = visible.length;
+    const defaultPoint = visible.reduce((a, b) => b.ratio > a.ratio ? b : a);
+    selectPoint(visible.indexOf(visible.includes(previous) ? previous : defaultPoint));
+  }
+
+  function inspectPointer(event) {
+    const rect = plot.getBoundingClientRect();
+    const x = (event.clientX - rect.left) * plot.viewBox.baseVal.width / rect.width;
+    const y = (event.clientY - rect.top) * plot.viewBox.baseVal.height / rect.height;
+    let nearest = -1;
+    let distance = 16 ** 2;
+    for (const [offset, point] of positions.entries()) {
+      const squared = (point.x - x) ** 2 + (point.y - y) ** 2;
+      if (squared >= distance) continue;
+      distance = squared;
+      nearest = offset;
+    }
+    if (nearest !== -1) selectPoint(nearest);
+  }
+
+  range.disabled = false;
+  outcomes.disabled = false;
+  range.addEventListener("change", render);
+  outcomes.addEventListener("change", render);
+  cursor.addEventListener("input", () => selectPoint(Number(cursor.value) - 1));
+  plot.addEventListener("pointermove", inspectPointer);
+  plot.addEventListener("pointerdown", inspectPointer);
+  new ResizeObserver(render).observe(plot);
+  render();
 }
 
 function showCase(record, cutoff) {
@@ -392,7 +573,7 @@ function showCase(record, cutoff) {
     return [term, description];
   }));
   write("case-diagnosis", record.diagnosisDetail);
-  byId("case-audit-link").href = `?audit-outage=${caseKey(record)}#audit-prediction`;
+  byId("case-audit-link").href = auditHref(record);
   byId("case-dialog").showModal();
 }
 
@@ -504,17 +685,20 @@ function setupDashboard(cases) {
   setupScoreFigures(cases);
   setupObjectiveFigure(cases);
   const selectAuditCase = setupAuditChart(cases, linkedAuditCase);
+  setupSeverityPlot(cases);
   if (linkedAuditCase) {
     // A link to the current audit URL only changes the fragment, so the page may stay loaded.
-    byId("case-audit-link").addEventListener("click", (event) => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const target = new URL(event.currentTarget.href);
-      if (target.search === location.search) {
-        byId("case-dialog").close();
-        selectAuditCase(linkedAuditCase);
-        byId("audit-prediction").scrollIntoView();
-      }
-    });
+    for (const id of ["case-audit-link", "severity-audit-link"]) {
+      byId(id).addEventListener("click", (event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const target = new URL(event.currentTarget.href);
+        if (target.search === location.search) {
+          if (id === "case-audit-link") byId("case-dialog").close();
+          selectAuditCase(linkedAuditCase);
+          byId("audit-prediction").scrollIntoView();
+        }
+      });
+    }
   }
   renderExplorer();
   if (linkedCase) showCase(linkedCase, Number(threshold.value));
@@ -522,7 +706,7 @@ function setupDashboard(cases) {
 
 async function initialize() {
   try {
-    const response = await fetch("data/cases.json?v=case-audit");
+    const response = await fetch("data/cases.json?v=audit-comparison");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     setupDashboard(await response.json());
   } catch (error) {
@@ -532,6 +716,7 @@ async function initialize() {
     banner.hidden = false;
     write("results-count", "Case data unavailable");
     write("audit-case-status", "Audit data unavailable");
+    write("severity-count", "Audit severity data unavailable");
   }
 }
 
